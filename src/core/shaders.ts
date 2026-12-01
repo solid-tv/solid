@@ -2,6 +2,7 @@ import * as lngr from '@solidtv/renderer';
 import * as lngr_shaders from '@solidtv/renderer/webgl/shaders';
 
 import type {
+  DashedBorderProps as ShaderDashedBorderProps,
   HolePunchProps as ShaderHolePunchProps,
   LinearGradientProps as ShaderLinearGradientProps,
   RadialGradientProps as ShaderRadialGradientProps,
@@ -10,6 +11,7 @@ import type {
 } from '@solidtv/renderer';
 import { type WebGlShaderType as WebGlShader } from '@solidtv/renderer';
 export {
+  ShaderDashedBorderProps,
   ShaderHolePunchProps,
   ShaderLinearGradientProps,
   ShaderRadialGradientProps,
@@ -57,6 +59,7 @@ export type ShaderRoundedWithShadow = WebGlShader<ShaderRoundedWithShadowProps>;
 export type ShaderRoundedWithBorderAndShadow =
   WebGlShader<ShaderRoundedWithBorderAndShadowProps>;
 export type ShaderHolePunch = WebGlShader<ShaderHolePunchProps>;
+export type ShaderDashedBorder = WebGlShader<ShaderDashedBorderProps>;
 export type ShaderRadialGradient = WebGlShader<ShaderRadialGradientProps>;
 export type ShaderLinearGradient = WebGlShader<ShaderLinearGradientProps>;
 
@@ -68,6 +71,8 @@ export const defaultShaderRoundedWithShadow: ShaderRoundedWithShadow =
 export const defaultShaderRoundedWithBorderAndShadow =
   lngr_shaders.RoundedWithBorderAndShadow as ShaderRoundedWithBorderAndShadow;
 export const defaultShaderHolePunch: ShaderHolePunch = lngr_shaders.HolePunch;
+export const defaultShaderDashedBorder: ShaderDashedBorder =
+  lngr_shaders.DashedBorder;
 export const defaultShaderRadialGradient: ShaderRadialGradient =
   lngr_shaders.RadialGradient;
 export const defaultShaderLinearGradient: ShaderLinearGradient =
@@ -160,6 +165,12 @@ export function registerDefaultShaderHolePunch(shManager: CoreShaderManager) {
   if (SHADERS_ENABLED && !isDomRendererActive())
     shManager.registerShaderType('holePunch', defaultShaderHolePunch);
 }
+export function registerDefaultShaderDashedBorder(
+  shManager: CoreShaderManager,
+) {
+  if (SHADERS_ENABLED && !isDomRendererActive())
+    shManager.registerShaderType('dashedBorder', defaultShaderDashedBorder);
+}
 export function registerDefaultShaderRadialGradient(
   shManager: CoreShaderManager,
 ) {
@@ -181,6 +192,7 @@ export function registerDefaultShaders(shManager: CoreShaderManager) {
     registerDefaultShaderRoundedWithShadow(shManager);
     registerDefaultShaderRoundedWithBorderAndShadow(shManager);
     registerDefaultShaderHolePunch(shManager);
+    registerDefaultShaderDashedBorder(shManager);
     registerDefaultShaderRadialGradient(shManager);
     registerDefaultShaderLinearGradient(shManager);
   }

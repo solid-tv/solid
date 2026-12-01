@@ -35,6 +35,7 @@ import type {
   RendererMain,
   INode,
   AnimateProps,
+  DashedBorderProps,
   IAnimationController,
   LinearGradientProps,
   RadialGradientProps,
@@ -1000,6 +1001,14 @@ export interface ElementNode extends RendererNode, FocusNode {
    * @see https://solid-tv.github.io/solid/#/essentials/effects
    */
   radialGradient?: RadialGradientProps;
+  /**
+   * Clips the element to a rounded rectangle and draws a dashed border
+   * inside its edge. The DOM renderer draws it with CSS gradients: dash and
+   * gap lengths match, and each rounded corner is drawn as one dash.
+   *
+   * @see https://solid-tv.github.io/solid/#/essentials/effects
+   */
+  dashedBorder?: Partial<DashedBorderProps>;
   /**
    * The margin on the bottom side of the element for a flexItem.
    *
@@ -3699,4 +3708,6 @@ Object.defineProperties(ElementNode.prototype, {
     createRawShaderAccessor<LinearGradientProps>('linearGradient'),
   radialGradient:
     createRawShaderAccessor<RadialGradientProps>('radialGradient'),
+  dashedBorder:
+    createRawShaderAccessor<Partial<DashedBorderProps>>('dashedBorder'),
 });

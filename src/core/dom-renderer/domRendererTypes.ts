@@ -2,6 +2,7 @@ import * as lng from '@solidtv/renderer';
 import { EventEmitter } from '@solidtv/renderer/utils';
 import {
   ShaderBorderPrefixedProps,
+  ShaderDashedBorderProps,
   ShaderHolePunchProps,
   ShaderLinearGradientProps,
   ShaderRadialGradientProps,
@@ -45,6 +46,7 @@ export type IRendererShaderProps = Partial<ShaderBorderPrefixedProps> &
   Partial<ShaderShadowPrefixedProps> &
   Partial<ShaderRoundedProps> &
   Partial<ShaderHolePunchProps> &
+  Partial<ShaderDashedBorderProps> &
   Partial<ShaderRadialGradientProps> &
   Partial<ShaderLinearGradientProps>;
 

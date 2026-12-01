@@ -9,6 +9,7 @@ import * as lng from '@solidtv/renderer';
 import { EventEmitter } from '@solidtv/renderer/utils';
 import { Config } from '../config.js';
 import { FontLoadOptions } from '../intrinsicTypes.js';
+import { dashedBorderStyle } from './dashedBorderStyle.js';
 import type {
   DomRendererMainSettings,
   ExtractProps,
@@ -542,6 +543,7 @@ function updateNodeStyles(node: DOMNode | DOMText) {
 
     let bgStyle = '';
     let borderStyle = '';
+    let needsDashedBorderLayer = false;
     let radiusStyle = '';
     let maskStyle = '';
     let needsBackgroundLayer = false;
@@ -711,6 +713,16 @@ function updateNodeStyles(node: DOMNode | DOMText) {
               borderStyle += `border-${sides[i]}: ${width}px solid ${rgbaColor};`;
             }
           }
+        }
+      }
+      // Dashed border: gradient strips with the props' dash and gap, in a
+      // layer of its own above the node's fill and below its children, so
+      // that it neither grows the node nor moves its children.
+      if (props.shader.shaderType === 'dashedBorder') {
+        const dashedStyle = dashedBorderStyle(props.w, props.h, shaderProps);
+        if (dashedStyle !== '') {
+          borderStyle += dashedStyle;
+          needsDashedBorderLayer = true;
         }
       }
       // Rounded
@@ -1091,7 +1103,8 @@ function updateNodeStyles(node: DOMNode | DOMText) {
 
     if (node.blobUrls !== null) releaseBlobUrls(node, false);
 
-    const needsSeparateBorderLayer = needsBackgroundLayer && maskStyle !== '';
+    const needsSeparateBorderLayer =
+      needsDashedBorderLayer || (needsBackgroundLayer && maskStyle !== '');
 
     if (needsSeparateBorderLayer) {
       if (node.divBorder == null) {

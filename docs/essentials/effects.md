@@ -1,6 +1,6 @@
 # Shaders and Effects
 
-The shader prop allows you to specify a custom shader. Most of the common use ones have shortcuts like `borderRadius`, `border`, `linearGradient`. These shortcuts get combined to create one dynamic shader from the Renderer. The order that they are listed in the props / style object affect how it gets created and could change the UI. Typically you want borderRadius to be the last one. If you have a custom shader, you'll need to use the `shader` prop and create it directly. A shader type named in a `shader` tuple must be registered with the renderer first, with `renderer.registerShaderType(name, type)`; renderer 2.0 draws nothing for an unregistered name and warns. `registerDefaultShaders(renderer)` registers the types Solid's style shortcuts create (`rounded`, `roundedWithBorder`, `roundedWithShadow`, `roundedWithBorderWithShadow`, `shadow`, `holePunch`, `linearGradient`, `radialGradient`). Check out this [example](https://github.com/lightning-js/renderer/blob/main/examples/tests/dynamic-shader.ts) from the renderer for more information.
+The shader prop allows you to specify a custom shader. Most of the common use ones have shortcuts like `borderRadius`, `border`, `linearGradient`. These shortcuts get combined to create one dynamic shader from the Renderer. The order that they are listed in the props / style object affect how it gets created and could change the UI. Typically you want borderRadius to be the last one. If you have a custom shader, you'll need to use the `shader` prop and create it directly. A shader type named in a `shader` tuple must be registered with the renderer first, with `renderer.registerShaderType(name, type)`; renderer 2.0 draws nothing for an unregistered name and warns. `registerDefaultShaders(renderer)` registers the types Solid's style shortcuts create (`rounded`, `roundedWithBorder`, `roundedWithShadow`, `roundedWithBorderWithShadow`, `shadow`, `holePunch`, `dashedBorder`, `linearGradient`, `radialGradient`). Check out this [example](https://github.com/lightning-js/renderer/blob/main/examples/tests/dynamic-shader.ts) from the renderer for more information.
 
 ```jsx
 const RoundedRectangle = ['RoundedRectangle', { radius: 6 }];
@@ -36,6 +36,26 @@ const style = {
   borderRight: { width: 10, color: 0x000000ff },
 };
 ```
+
+## Dashed Border
+
+`dashedBorder` clips the node's fill to a rounded rectangle and draws a dashed border inside its edge, e.g. for an empty placeholder. The dashes follow the corners, and the dash and gap are stretched slightly so that a whole number of dashes fits the perimeter. A transparent node draws only the dashes. A `gap` of 0 draws a solid border. It is a shader of its own, so it can't be combined with `border`, `borderRadius` or `shadow` on the same node. Needs `@solidtv/renderer` 2.0.9 or later.
+
+```jsx
+<view
+  width={300}
+  height={170}
+  dashedBorder={{
+    radius: 16,
+    width: 2,
+    color: 0xffffff33,
+    dash: 10,
+    gap: 10,
+  }}
+/>
+```
+
+The DOM renderer draws it with CSS gradients, so `dash`, `gap`, `width`, `color` and `radius` work there too: a dashed strip per side and, with a `radius`, a quarter ring per corner. Each rounded corner is drawn as one dash, which is longer than `dash` when the radius is large.
 
 ## Linear Gradient & Radial Gradient
 
