@@ -1,6 +1,7 @@
 {
   "github": {
-    "release": true
+    "release": true,
+    "makeLatest": false
   },
   "git": {
     "commit": true,
@@ -8,6 +9,7 @@
     "push": true
   },
   "npm": {
-    "publish": true
+    "publish": true,
+    "tag": "release-1.6"
   }
 }
