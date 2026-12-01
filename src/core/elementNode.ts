@@ -2051,8 +2051,13 @@ export class ElementNode {
   }
 
   set src(src) {
-    if (typeof src === 'string') {
-      this.lng.src = src;
+    if (
+      typeof src === 'string' ||
+      (typeof Blob !== 'undefined' && src instanceof Blob)
+    ) {
+      // The renderer types `Node.src` as a string, but loads a Blob src as
+      // ImageTexture does; the DOM renderer shows it through an object URL.
+      this.lng.src = src as string;
       if (!this.color && this.rendered) {
         this.color = 0xffffffff;
       }
@@ -2061,11 +2066,9 @@ export class ElementNode {
     }
   }
 
-  get src(): string | null | undefined {
-    // Renderer 1.8 widened `src` to `string | Blob | ImageData`. The solid
-    // `src` prop only ever assigns strings (see the setter above), so the
-    // non-string arms are unreachable through this path.
-    return this.lng.src as string | null | undefined;
+  /** An image URL, or a Blob holding the image (e.g. a fetch() response's). */
+  get src(): string | Blob | null | undefined {
+    return this.lng.src as string | Blob | null | undefined;
   }
 
   getChildById(id: string) {

@@ -327,6 +327,44 @@ function applyLegacyObjectFit(
   );
 }
 
+/**
+ * The URL an <img> loads for an image source: a string as is; a Blob through
+ * an object URL the node makes once and reuses while that Blob stays its
+ * source; anything else (ImageData) null, as the DOM can't load it.
+ */
+function imageUrlOf(node: DOMNode, source: unknown): string | null {
+  if (typeof Blob === 'undefined' || !(source instanceof Blob)) {
+    node.blobSrc = null;
+    node.blobUrl = null;
+    return typeof source === 'string' ? source : null;
+  }
+  // A destroyed node can still be written to (an animation or effect that
+  // outlives it): a URL made now would never be revoked.
+  if (node.destroyed) return null;
+  if (node.blobSrc !== source) {
+    const url = URL.createObjectURL(source);
+    node.blobSrc = source;
+    node.blobUrl = url;
+    (node.blobUrls ??= new Set()).add(url);
+  }
+  return node.blobUrl;
+}
+
+/**
+ * Revokes the object URLs `node` made that are no longer in use: all of them
+ * once it is destroyed, else all but its current one and the one its <img>
+ * still shows (out of bounds, the <img> moves to a new src only on re-entry).
+ */
+function releaseBlobUrls(node: DOMNode, all: boolean) {
+  const urls = node.blobUrls!;
+  const shown = node.imgEl?.dataset.rawSrc;
+  for (const url of urls) {
+    if (!all && (url === node.blobUrl || url === shown)) continue;
+    URL.revokeObjectURL(url);
+    urls.delete(url);
+  }
+}
+
 function updateNodeStyles(node: DOMNode | DOMText) {
   const { props } = node;
 
@@ -483,7 +521,7 @@ function updateNodeStyles(node: DOMNode | DOMText) {
     let srcImg: string | null = null;
     let srcPos: null | InstanceType<lng.TextureMap['SubTexture']>['props'] =
       null;
-    let rawImgSrc: string | null = null;
+    let imgSource: unknown = props.src;
 
     if (
       props.texture != null &&
@@ -493,12 +531,10 @@ function updateNodeStyles(node: DOMNode | DOMText) {
         lng.TextureMap['SubTexture']
       >;
       srcPos = texture.props;
-      rawImgSrc = (texture.props.texture as any).props.src;
-    } else if (typeof props.src === 'string') {
-      // Renderer 1.8 widened `src` to `string | Blob | ImageData`; the DOM
-      // renderer only paints string URLs.
-      rawImgSrc = props.src;
+      imgSource = (texture.props.texture as any).props.src;
     }
+
+    const rawImgSrc = imageUrlOf(node, imgSource);
 
     if (rawImgSrc) {
       srcImg = `url(${rawImgSrc})`;
@@ -1053,6 +1089,8 @@ function updateNodeStyles(node: DOMNode | DOMText) {
       style += bgStyle;
     }
 
+    if (node.blobUrls !== null) releaseBlobUrls(node, false);
+
     const needsSeparateBorderLayer = needsBackgroundLayer && maskStyle !== '';
 
     if (needsSeparateBorderLayer) {
@@ -1395,6 +1433,11 @@ export class DOMNode extends EventEmitter implements IRendererNode {
   lazyImageSubTextureProps:
     | InstanceType<lng.TextureMap['SubTexture']>['props']
     | null = null;
+  /** The Blob image source shown through `blobUrl`, if the source is one. */
+  blobSrc: Blob | null = null;
+  blobUrl: string | null = null;
+  /** Object URLs this node made and has not revoked yet. */
+  blobUrls: Set<string> | null = null;
   boundsDirty = true;
   children = new Set<DOMNode>();
   /** Cached result of the last updateNodeStyles call — avoids redundant setAttribute writes. */
@@ -1442,6 +1485,7 @@ export class DOMNode extends EventEmitter implements IRendererNode {
   // Like CoreNode, destroying a node marks its whole subtree destroyed.
   private markDestroyed() {
     this.destroyed = true;
+    if (this.blobUrls !== null) releaseBlobUrls(this, true);
     for (const child of this.children) {
       child.markDestroyed();
     }
@@ -1593,8 +1637,9 @@ export class DOMNode extends EventEmitter implements IRendererNode {
     this.imgEl.style.display = '';
     this.imgEl.dataset.pendingSrc = pendingSrc;
     // crossOrigin + data: URI fails to load on old WebKit engines (e.g. PS4 WebMAF) —
-    // only request CORS for real network sources, never for inlined base64 images.
-    if (pendingSrc.startsWith('data:')) {
+    // only request CORS for real network sources, never for inlined base64
+    // images or same-origin object URLs.
+    if (pendingSrc.startsWith('data:') || pendingSrc.startsWith('blob:')) {
       this.imgEl.removeAttribute('crossorigin');
     } else {
       this.imgEl.crossOrigin = 'anonymous';
@@ -1602,6 +1647,8 @@ export class DOMNode extends EventEmitter implements IRendererNode {
     this.imgEl.src = pendingSrc;
     this.imgEl.dataset.rawSrc = pendingSrc;
     this.imgEl.dataset.pendingSrc = '';
+    // The <img> has moved off the object URL it showed out of bounds.
+    if (this.blobUrls !== null) releaseBlobUrls(this, false);
   }
 
   get x() {
