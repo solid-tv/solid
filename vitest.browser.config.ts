@@ -29,6 +29,7 @@ export default defineConfig(() => ({
       // (vitest.config.ts defines SOLIDTV_DOM_RENDERING; here Solid renders
       // through WebGL, so they fail), and publicApi (node:fs). The other
       // contract files pass here.
+      'tests/blobSrc.test.tsx',
       'tests/contract-lazy.test.tsx',
       'tests/contract-nodes.test.tsx',
       'tests/contract-row-column.test.tsx',
