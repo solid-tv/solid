@@ -4,6 +4,7 @@ import type { TextNode } from './nodeTypes.js';
 import { NodeStates } from './states.js';
 import {
   ShaderBorderProps,
+  ShaderDashedBorderProps,
   ShaderHolePunchProps,
   ShaderLinearGradientProps,
   ShaderRadialGradientProps,
@@ -47,6 +48,7 @@ export interface Effects {
   linearGradient?: Partial<ShaderLinearGradientProps>;
   radialGradient?: Partial<ShaderRadialGradientProps>;
   holePunch?: Partial<ShaderHolePunchProps>;
+  dashedBorder?: Partial<ShaderDashedBorderProps>;
   shadow?: Partial<ShaderShadowProps>;
   rounded?: Partial<ShaderRoundedProps>;
   borderRadius?: Partial<BorderRadius>;

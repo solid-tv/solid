@@ -115,7 +115,7 @@
   },
   "peerDependencies": {
     "@solidjs/router": "^0.16.1",
-    "@solidtv/renderer": "^2.0.7",
+    "@solidtv/renderer": "^2.0.9",
     "solid-js": "*"
   },
   "peerDependenciesMeta": {},

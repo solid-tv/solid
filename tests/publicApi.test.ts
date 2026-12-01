@@ -24,7 +24,7 @@ import * as focusManager from '@solidtv/solid/focusManager';
 const names = (mod: object) => Object.keys(mod).sort();
 
 v.describe('Exports: runtime export names of every entry point', () => {
-  v.test('@solidtv/solid (src/index.ts): 97 names', () => {
+  v.test('@solidtv/solid (src/index.ts): 99 names', () => {
     v.expect(names(main)).toEqual([
       'Config',
       'DOMNode',
@@ -57,6 +57,7 @@ v.describe('Exports: runtime export names of every entry point', () => {
       'createRawShaderAccessor',
       'createRenderer',
       'createTextNode',
+      'defaultShaderDashedBorder',
       'defaultShaderHolePunch',
       'defaultShaderLinearGradient',
       'defaultShaderRadialGradient',
@@ -99,6 +100,7 @@ v.describe('Exports: runtime export names of every entry point', () => {
       'mergeProps',
       'mod',
       'registerDefaultShader',
+      'registerDefaultShaderDashedBorder',
       'registerDefaultShaderHolePunch',
       'registerDefaultShaderLinearGradient',
       'registerDefaultShaderRadialGradient',
@@ -230,8 +232,9 @@ v.describe('Exports: runtime export names of every entry point', () => {
   });
 
   // B21: ./shaders and ./focusManager are entry points of their own.
-  v.test('@solidtv/solid/shaders (src/core/shaders.ts): 17 names', () => {
+  v.test('@solidtv/solid/shaders (src/core/shaders.ts): 19 names', () => {
     v.expect(names(shaders)).toEqual([
+      'defaultShaderDashedBorder',
       'defaultShaderHolePunch',
       'defaultShaderLinearGradient',
       'defaultShaderRadialGradient',
@@ -240,6 +243,7 @@ v.describe('Exports: runtime export names of every entry point', () => {
       'defaultShaderRoundedWithBorderAndShadow',
       'defaultShaderRoundedWithShadow',
       'defaultShaderShadow',
+      'registerDefaultShaderDashedBorder',
       'registerDefaultShaderHolePunch',
       'registerDefaultShaderLinearGradient',
       'registerDefaultShaderRadialGradient',
