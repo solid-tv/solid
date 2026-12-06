@@ -17,9 +17,11 @@ patterns.
 ## 1. Dependencies
 
 - Set `@solidtv/solid` to `^1.8.0`.
-- `@solidtv/renderer` must be `^2.0.7` or later. 1.8 sizes text with the
-  renderer's `TextNode.measure()` and orders siblings with `Node.insertBefore`.
-  Check the peer range with `npm view @solidtv/solid@1.8 peerDependencies`.
+- Set `@solidtv/renderer` to `^2.0.11` or later. 1.7.3 accepted `^2.0.7`.
+  1.8 sizes text with the renderer's `TextNode.measure()`, orders siblings
+  with `Node.insertBefore`, registers the renderer's `DashedBorder` shader
+  (2.0.9), and reads `truncated` from a text's `loaded` (2.0.11). Check the
+  peer range with `npm view @solidtv/solid@1.8 peerDependencies`.
 - Reinstall, then confirm the app builds before going on.
 
 ## 2. Flex: one engine
@@ -62,19 +64,19 @@ For each flex container, look for:
 
 These apply to every app, whichever engine it used.
 
-| Search for                                                                                     | What changed                                                                                                                           | What to change                                                                                                                          |
-| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `justifyContent` `"center"` on a container with `padding`                                      | Items are centred inside the padding (they were shifted by the start padding).                                                         | Remove offsets the app added to re-centre them.                                                                                         |
-| `alignItems` or `alignSelf` `"center"` or `"flexEnd"` on a container with cross-axis `padding` | Items stay inside the cross padding (center was offset by `paddingTop`; flexEnd overflowed by it).                                     | Remove compensating offsets.                                                                                                            |
-| `flexGrow` items                                                                               | A grown item is sized from its own size on every layout: it shrinks back when a sibling grows. It used to keep its largest grown size. | Usually nothing. A size the app writes to an item while it is grown is not kept on the next layout; list such writes for the developer. |
-| `flexGrow` or `flexShrink` items in a container with `padding`                                 | Items share the space inside the padding (grown items overflowed the end padding).                                                     | Remove offsets or widths the app adjusted to make up for the overflow.                                                                  |
-| A row with no `height`, `padding`, and `alignItems` or `alignSelf`                             | The row's height adds the cross padding to its tallest item (items overflowed the row).                                                | Remove extra height the app added to make up for it.                                                                                    |
-| `flexWrap` on a container with no cross size (no `height` in a row, no `width` in a column)    | Wrapped items are placed on their own lines (they overlapped the first line).                                                          | Nothing, unless the app worked around the overlap.                                                                                      |
-| `flexWrap="wrap-reverse"`                                                                      | It wraps now, first line at the end.                                                                                                   | Nothing, unless the app worked around it.                                                                                               |
-| `maxLines={1}` with a `lineHeight` of 3 or less                                                | `lineHeight` is read as a multiplier: `maxHeight = lineHeight * fontSize`.                                                             | Nothing, unless the app set `maxHeight` to make up for a 1.2 px tall text.                                                              |
-| `contain` text with no size, and `marginRight`/`marginBottom` or a `margin` array              | The computed `maxWidth`/`maxHeight` subtracts those margins.                                                                           | Nothing.                                                                                                                                |
-| `<text flexItem={false}>` with no size                                                         | It no longer blocks its container's layout.                                                                                            | Nothing.                                                                                                                                |
-| `onLayout` on a container that has `flexGrow` children                                         | `onLayout` runs once per layout, with the final layout. It used to run twice.                                                          | Remove code that counts calls or skips the first one.                                                                                   |
+| Search for                                                                                     | What changed                                                                                                                                                                                                                                            | What to change                                                                                                                                                          |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `justifyContent` `"center"` on a container with `padding`                                      | Items are centred inside the padding (they were shifted by the start padding).                                                                                                                                                                          | Remove offsets the app added to re-centre them.                                                                                                                         |
+| `alignItems` or `alignSelf` `"center"` or `"flexEnd"` on a container with cross-axis `padding` | Items stay inside the cross padding (center was offset by `paddingTop`; flexEnd overflowed by it).                                                                                                                                                      | Remove compensating offsets.                                                                                                                                            |
+| `flexGrow` or `flexShrink` items                                                               | An item is sized from its own size on every layout: a grown item shrinks back when a sibling grows, a shrunk item grows back when the overflow goes away. A grown item used to keep its largest grown size; a shrunk item shrank again on every layout. | Usually nothing. A size the app writes to a grown or shrunk item becomes its own size, which the next layout grows or shrinks from; list such writes for the developer. |
+| `flexGrow` or `flexShrink` items in a container with `padding`                                 | Items share the space inside the padding (grown items overflowed the end padding).                                                                                                                                                                      | Remove offsets or widths the app adjusted to make up for the overflow.                                                                                                  |
+| A row with no `height`, `padding`, and `alignItems` or `alignSelf`                             | The row's height adds the cross padding to its tallest item (items overflowed the row).                                                                                                                                                                 | Remove extra height the app added to make up for it.                                                                                                                    |
+| `flexWrap` on a container with no cross size (no `height` in a row, no `width` in a column)    | Wrapped items are placed on their own lines (they overlapped the first line).                                                                                                                                                                           | Nothing, unless the app worked around the overlap.                                                                                                                      |
+| `flexWrap="wrap-reverse"`                                                                      | It wraps now, first line at the end.                                                                                                                                                                                                                    | Nothing, unless the app worked around it.                                                                                                                               |
+| `maxLines={1}` with a `lineHeight` of 3 or less                                                | `lineHeight` is read as a multiplier: `maxHeight = lineHeight * fontSize`.                                                                                                                                                                              | Nothing, unless the app set `maxHeight` to make up for a 1.2 px tall text.                                                                                              |
+| `contain` text with no size, and `marginRight`/`marginBottom` or a `margin` array              | The computed `maxWidth`/`maxHeight` subtracts those margins.                                                                                                                                                                                            | Nothing.                                                                                                                                                                |
+| `<text flexItem={false}>` with no size                                                         | It no longer blocks its container's layout.                                                                                                                                                                                                             | Nothing.                                                                                                                                                                |
+| `onLayout` on a container that has `flexGrow` children                                         | `onLayout` runs once per layout, with the final layout. It used to run twice.                                                                                                                                                                           | Remove code that counts calls or skips the first one.                                                                                                                   |
 
 ## 4. Text in flex containers
 
@@ -141,7 +143,9 @@ now measured by Solid right after the change, before the frame.
    a style already holds), assign a new object instead:
    `node.border = { ...node.border, width: 4 }`. A getter in a `$state` block
    (`get color() { … }`) is still read every time, so a match inside a getter
-   is fine.
+   is fine. A `$state` block from a Solid store (`createStore`) is not cached
+   either: changes made with the store's setter are seen, keys it adds or
+   removes included.
 
 2. **Row and Column `transition` changed in place.** After a key press, a
    Row's or Column's `transition` is a merged object cached per direction. An
@@ -202,6 +206,20 @@ now measured by Solid right after the change, before the frame.
    node's `lng.shader` to another node and then set the gradient again, both
    nodes change. Give each node its own gradient.
 
+8. **A gradient set to `undefined` is removed.** Setting `linearGradient` or
+   `radialGradient` to `undefined` (or `null`) now removes the gradient the
+   prop made, and leaves any other shader on the node alone. Before, it drew
+   the shader's default gradient in place of the node's shader (a
+   `borderRadius`, say).
+
+   ```sh
+   rg -n "(linearGradient|radialGradient)[=:]" src
+   ```
+
+   Check matches whose value can be `undefined`, such as
+   `linearGradient={focused() ? gradient : undefined}`. If the screen relied
+   on the default gradient showing, pass that gradient explicitly.
+
 ## 6. Focus callbacks
 
 The whole focus change (`onFocus`, `onBlur`, `onFocusChanged`, `focusPath`,
@@ -240,6 +258,11 @@ Writes to `absX`, `absY` and `destroyed` are ignored (they threw on renderer
 2.0). Remove them. Text props written to a `<view>` (`fontSize`, `text`, …)
 stay on the element and no longer reach `view.lng`; read them from the
 element.
+
+`src` now accepts a `Blob` (from `fetch().blob()`, say) and shows it on both
+renderers. Before, a `Blob` `src` drew nothing. If the app made its own object
+URL for a `Blob` (`URL.createObjectURL`), that still works; list it for the
+developer as removable, and do not remove it unasked.
 
 ## 9. Build setting
 

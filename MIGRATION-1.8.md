@@ -6,10 +6,12 @@ child order, compiled state styles, and one reactive flush per focus change.
 Apps written against `<view>`, `<text>` and the primitives keep their code,
 except where this file says otherwise.
 
-It needs `@solidtv/renderer` 2.0.7 or later (as 1.7.1 did): Solid sizes text
-with the renderer's `TextNode.measure()` and orders siblings with
-`Node.insertBefore`. The renderer 2.0 breaks themselves came with Solid 1.7;
-see the renderer's `docs/upgrade-1.x-to-2.0.md`.
+It needs `@solidtv/renderer` 2.0.11 or later (1.7.3 accepted 2.0.7): Solid
+sizes text with the renderer's `TextNode.measure()`, orders siblings with
+`Node.insertBefore`, registers the renderer's `DashedBorder` shader (2.0.9)
+and reads `truncated` from a text's `loaded` (2.0.11). The renderer 2.0 breaks
+themselves came with Solid 1.7; see the renderer's
+`docs/upgrade-1.x-to-2.0.md`.
 
 The measurements behind each change are in `docs/perf/log.md`.
 
@@ -189,12 +191,21 @@ The measurements behind each change are in `docs/perf/log.md`.
     are used and cached by object identity. Changing such an object afterwards
     (`style.$focus.color = x`, or `myBorder.width = 4` and assigning the same
     object again) is not seen. A getter in a `$state` block is still read each
-    time the block is applied; an object with a getter is not cached.
+    time the block is applied; an object with a getter is not cached. A block
+    from a Solid store (`createStore`) is one: every key of a store reads
+    as a getter, so keys the store's setter adds or removes are seen too.
   - **Upgrade step:** assign a new object instead of mutating one, or use a
     getter.
 - **Setting `linearGradient` or `radialGradient` again updates the node's
   gradient shader** in place, instead of making a new one. A gradient shader
   shared between nodes is updated for all of them. **Upgrade step:** none.
+- **Setting `linearGradient`, `radialGradient` or `dashedBorder` to
+  `undefined` or `null` removes the shader the prop made.** Before, a
+  gradient set to `undefined` made a new shader with the type's defaults: it
+  drew the default gradient, in place of any other shader on the node. Now a
+  shader made another way (`borderRadius`, `border`, …) is left alone.
+  **Upgrade step:** if a screen relied on the default gradient showing, set
+  that gradient explicitly.
 
 ## Primitives
 
@@ -228,6 +239,26 @@ The measurements behind each change are in `docs/perf/log.md`.
   and `onLayout` no longer run. A removed element still keeps its `parent`,
   and keys and events from a removed subtree still bubble through it.
   **Upgrade step:** none.
+- **A `Blob` `src` shows on both renderers.** `<view src={blob}>` drew
+  nothing before (the node turned transparent). The WebGL renderer loads the
+  Blob as `ImageTexture` does; the DOM renderer shows it through an object
+  URL the node owns and revokes. **Upgrade step:** none; an object URL the app
+  makes itself still works.
+
+## New in 1.8
+
+None of these changes an existing app; each is opt-in.
+
+- **`dashedBorder`**: a dashed border shader prop (`dash`, `gap`, `width`,
+  `color`, radius), registered by `registerDefaultShaders`. See
+  [Effects](docs/essentials/effects.md).
+- **Grid `scroll="edge"`**: the grid stays still while focus moves through the
+  rows that fit, and scrolls only when focus leaves them (also in 1.7.4).
+- **useMouse `respectClipping`**: the hit test reaches children drawn outside
+  a non-clipping parent (also in 1.7.4). See
+  [useMouse](docs/primitives/useMouse.md).
+- **`truncated` on the DOM renderer's text**: its `loaded` payload and text
+  node carry `truncated`, as renderer 2.0.11's do.
 
 ## Build
 
