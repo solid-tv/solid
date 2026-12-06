@@ -142,6 +142,44 @@ v.describe('Visible', () => {
   });
 });
 
+v.describe('Visible: what it hides stays alive', () => {
+  v.test('a hidden child is not cleaned up, and still follows its signals when shown again', () => {
+    const [when, setWhen] = s.createSignal(true);
+    const [alpha, setAlpha] = s.createSignal(1);
+    let child!: lng.ElementNode;
+    let cleaned = 0;
+    const Kid = () => {
+      s.onCleanup(() => {
+        cleaned++;
+      });
+      return <view ref={child} alpha={alpha()} />;
+    };
+    const dispose = renderer.render(() => (
+      <view>
+        <Visible when={when()}>
+          <Kid />
+        </Visible>
+      </view>
+    ));
+    s.flush();
+
+    setWhen(false);
+    s.flush();
+    v.expect(child.hidden).toBe(true);
+    v.expect(cleaned).toBe(0);
+
+    setWhen(true);
+    s.flush();
+    setAlpha(0.5);
+    s.flush();
+    v.expect(child.hidden).toBe(false);
+    v.expect(child.alpha).toBe(0.5);
+
+    dispose();
+    v.expect(cleaned).toBe(1);
+  });
+});
+
 v.describe('Image (DOM renderer)', () => {
   class FakeImage {
     static last: FakeImage;

@@ -29,7 +29,11 @@ interface FocusStackContextType {
 const FocusStackContext = s.createContext<FocusStackContextType | undefined>(undefined);
 
 export function FocusStackProvider(props: { children: s.Element}) {
-  const [_focusStack, setFocusStack] = s.createSignal<ElementNode[]>([]);
+  // ownedWrite: written from key handlers, which the focus manager runs
+  // inside its owner; Solid 2.0 rejects such a write otherwise.
+  const [_focusStack, setFocusStack] = s.createSignal<ElementNode[]>([], {
+    ownedWrite: true,
+  });
 
   function storeFocus(element: ElementNode, prevElement?: ElementNode) {
     const elm = prevElement || element;

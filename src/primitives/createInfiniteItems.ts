@@ -37,9 +37,13 @@ export function createInfiniteItems<T>(
     setEnd: Setter<boolean>;
   },
 ] {
-  const [items, setItems] = createSignal<T[]>([]);
-  const [page, setPage] = createSignal(0);
-  const [end, setEnd] = createSignal(false);
+  // ownedWrite: an app calls these setters from its key handlers (the next
+  // page from onEndReached), which the focus manager runs inside its owner;
+  // Solid 2.0 rejects such a write otherwise.
+  const owned = { ownedWrite: true };
+  const [items, setItems] = createSignal<T[]>([], owned);
+  const [page, setPage] = createSignal(0, owned);
+  const [end, setEnd] = createSignal(false, owned);
 
   // An async memo in place of createResource. The effect below waits for
   // each page and runs once with it; a page being fetched does not put a

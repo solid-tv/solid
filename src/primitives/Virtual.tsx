@@ -43,6 +43,13 @@ function createVirtual<T>(
   const [cursor, setCursor] = s.createSignal(s.untrack(() => props.selected ?? 0), {
     ownedWrite: true,
   });
+  // The cursor as last written. cursor() gives it only after the flush: a
+  // press, or an effect in the same flush as the write, reads it here.
+  let cursorNow = s.untrack(cursor);
+  function moveCursor(c: number) {
+    cursorNow = c;
+    setCursor(c);
+  }
   const bufferSize = s.createMemo(() => props.bufferSize || 2);
   const scrollIndex = s.createMemo(() => props.scrollIndex || 0);
   const items = s.createMemo(() => props.each || []);
@@ -563,9 +570,9 @@ function createVirtual<T>(
       }
     }
 
-    const next = s.untrack(cursor) + delta;
+    const next = cursorNow + delta;
     const c = wrap ? utils.mod(next, total) : utils.clamp(next, 0, total - 1);
-    setCursor(c);
+    moveCursor(c);
 
     const newState = computeSlice(c, delta);
     elm.selected = newState.selected;
@@ -592,7 +599,7 @@ function createVirtual<T>(
     if (!viewRef || sel === undefined || itemCount() === 0) return;
     const safeSel = utils.clamp(sel, 0, itemCount() - 1);
     const item = items()[safeSel];
-    setCursor(safeSel);
+    moveCursor(safeSel);
     const shiftBy = computeSlice(safeSel, 0).shiftBy;
 
     queueMicrotask(() => {
@@ -649,10 +656,10 @@ function createVirtual<T>(
 
   createEffectOn(items, () => {
     if (!viewRef) return;
-    let c = cursor();
+    let c = cursorNow;
     if (c >= itemCount()) {
       c = Math.max(0, itemCount() - 1);
-      setCursor(c);
+      moveCursor(c);
     }
     slice.slice = noItems;
     viewRef.selected = computeSlice(c, 0).selected;

@@ -33,7 +33,10 @@ export function Loading(props: {
   children: s.Element;
 }): s.Element {
   return s.Loading({
-    fallback: props.fallback,
+    // A getter: the fallback is built only when something is pending.
+    get fallback() {
+      return props.fallback;
+    },
     get children() {
       return props.children;
     },

@@ -8,11 +8,14 @@ import type { JSX } from 'solid-js';
 import * as lng from '@solidtv/solid';
 import {
   Column,
+  FocusStackProvider,
   Grid,
   Row,
   VirtualColumn,
   VirtualGrid,
   VirtualRow,
+  createInfiniteItems,
+  useFocusStack,
 } from '@solidtv/solid/primitives';
 import { flush, mount } from './contract-focus-helpers.js';
 
@@ -114,3 +117,45 @@ v.test.each(cases)(
     dispose();
   },
 );
+
+// The setters the framework hands to an app are called from its key handlers
+// too: the focus stack on Enter and Back, the next page from onEndReached.
+v.test('the focus stack and createInfiniteItems can be written from a key handler', async () => {
+  let stack!: ReturnType<typeof useFocusStack>;
+  let node!: lng.ElementNode;
+  let page!: () => number;
+  let setPage!: (page: number) => void;
+  const Capture = () => {
+    stack = useFocusStack(false);
+    const [, options] = createInfiniteItems<number>(() => Promise.resolve([]));
+    page = options.page;
+    setPage = options.setPage;
+    return null;
+  };
+  const { target, dispose } = await mount(() => (
+    <FocusStackProvider>
+      <Capture />
+      <view
+        ref={node}
+        autofocus
+        onEnter={() => {
+          stack.storeFocus(node);
+          setPage(1);
+          return true;
+        }}
+        onBack={() => {
+          stack.restoreFocus();
+          stack.clearFocusStack();
+          return true;
+        }}
+      />
+    </FocusStackProvider>
+  ));
+
+  target.down('Enter');
+  await flush();
+  v.expect(page()).toBe(1);
+  target.down('Escape');
+  await flush();
+  dispose();
+});

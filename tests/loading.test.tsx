@@ -172,6 +172,66 @@ v.describe('Loading', () => {
     second.dispose();
   });
 
+  // The user backs out of a route before its chunk is in, then enters it
+  // again: the load belongs to the lazy component, not to its first mount.
+  v.test('a lazy component left while its chunk loads still mounts the next time', async () => {
+    let resolveChunk!: (mod: { default: () => s.JSX.Element }) => void;
+    const Page = lazy(
+      () =>
+        new Promise<{ default: () => s.JSX.Element }>((resolve) => {
+          resolveChunk = resolve;
+        }),
+    );
+    const mount = () => {
+      let root!: lng.ElementNode;
+      const dispose = renderer.render(() => (
+        <view ref={root}>
+          <Loading fallback={<text>loading</text>}>
+            <Page />
+          </Loading>
+        </view>
+      )) as unknown as () => void;
+      return { root, dispose };
+    };
+
+    const first = mount();
+    await waitForUpdate();
+    v.expect(textOf(first.root)).toBe('loading');
+    first.dispose();
+
+    const second = mount();
+    await waitForUpdate();
+    v.expect(textOf(second.root)).toBe('loading');
+
+    resolveChunk({ default: () => <text>page</text> });
+    await waitForUpdate();
+    s.flush();
+    await waitForUpdate();
+    v.expect(textOf(second.root)).toBe('page');
+    second.dispose();
+  });
+
+  v.test('the fallback is not built when nothing is pending', async () => {
+    let built = 0;
+    const Fallback = () => {
+      built++;
+      return <text>loading</text>;
+    };
+    let root!: lng.ElementNode;
+    const dispose = renderer.render(() => (
+      <view ref={root}>
+        <Loading fallback={<Fallback />}>
+          <text>ready</text>
+        </Loading>
+      </view>
+    )) as unknown as () => void;
+
+    await waitForUpdate();
+    v.expect(textOf(root)).toBe('ready');
+    v.expect(built).toBe(0);
+    dispose();
+  });
+
   v.test('a preloaded lazy component renders at once', async () => {
     const Page = lazy(() =>
       Promise.resolve({ default: () => <text>page</text> }),
