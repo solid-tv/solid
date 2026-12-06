@@ -1,4 +1,4 @@
-import { type Component } from 'solid-js';
+import { type Component, untrack } from 'solid-js';
 import { ElementNode, combineStyles, type NodeStyles } from '@solidtv/solid';
 import {
   navigableForwardFocus,
@@ -33,29 +33,39 @@ const onUp = handleNavigation('up');
 const onDown = handleNavigation('down');
 
 export const Column: Component<ColumnProps> = (props) => {
+  // Solid 2.0 has no `/* @once */`: a prop expression with a call or a member
+  // read in it is read again every time the spread below runs. What is made
+  // once is made here and passed by name.
+  const once = untrack(() => ({
+    onUp: chainFunctions(props.onUp, onUp),
+    onDown: chainFunctions(props.onDown, onDown),
+    onLayout: props.selected
+      ? chainFunctions(props.onLayout, scrollColumn)
+      : props.onLayout,
+    onSelectedChanged: chainFunctions(
+      props.onSelectedChanged,
+      props.scroll !== 'none' ? scrollColumn : undefined,
+    ),
+    style: combineStyles(props.style, ColumnStyles),
+  }));
+  const onUpOnce = once.onUp;
+  const onDownOnce = once.onDown;
+  const onLayoutOnce = once.onLayout;
+  const onSelectedChangedOnce = once.onSelectedChanged;
+  const styleOnce = once.style;
   return (
     <view
       transitionUp={defaultTransitionUp}
       transitionDown={defaultTransitionDown}
       {...props}
-      onUp={/* @once */ chainFunctions(props.onUp, onUp)}
-      onDown={/* @once */ chainFunctions(props.onDown, onDown)}
+      onUp={onUpOnce}
+      onDown={onDownOnce}
       selected={props.selected || 0}
       scrollToIndex={scrollToIndex}
       forwardFocus={navigableForwardFocus}
-      onLayout={
-        /* @once */
-        props.selected
-          ? chainFunctions(props.onLayout, scrollColumn)
-          : props.onLayout
-      }
-      onSelectedChanged={
-        /* @once */ chainFunctions(
-          props.onSelectedChanged,
-          props.scroll !== 'none' ? scrollColumn : undefined,
-        )
-      }
-      style={/* @once */ combineStyles(props.style, ColumnStyles)}
+      onLayout={onLayoutOnce}
+      onSelectedChanged={onSelectedChangedOnce}
+      style={styleOnce}
     />
   );
 };

@@ -1,4 +1,4 @@
-import { type Component } from 'solid-js';
+import { type Component, untrack } from 'solid-js';
 import {
   combineStyles,
   type NodeStyles,
@@ -32,29 +32,39 @@ const onLeft = handleNavigation('left');
 const onRight = handleNavigation('right');
 
 export const Row: Component<RowProps> = (props) => {
+  // Solid 2.0 has no `/* @once */`: a prop expression with a call or a member
+  // read in it is read again every time the spread below runs. What is made
+  // once is made here and passed by name.
+  const once = untrack(() => ({
+    onLeft: chainFunctions(props.onLeft, onLeft),
+    onRight: chainFunctions(props.onRight, onRight),
+    onLayout: props.selected
+      ? chainFunctions(props.onLayout, scrollRow)
+      : props.onLayout,
+    onSelectedChanged: chainFunctions(
+      props.onSelectedChanged,
+      props.scroll !== 'none' ? scrollRow : undefined,
+    ),
+    style: combineStyles(props.style, RowStyles),
+  }));
+  const onLeftOnce = once.onLeft;
+  const onRightOnce = once.onRight;
+  const onLayoutOnce = once.onLayout;
+  const onSelectedChangedOnce = once.onSelectedChanged;
+  const styleOnce = once.style;
   return (
     <view
       transitionLeft={defaultTransitionBack}
       transitionRight={defaultTransitionForward}
       {...props}
       selected={props.selected || 0}
-      onLeft={/* @once */ chainFunctions(props.onLeft, onLeft)}
-      onRight={/* @once */ chainFunctions(props.onRight, onRight)}
+      onLeft={onLeftOnce}
+      onRight={onRightOnce}
       forwardFocus={navigableForwardFocus}
       scrollToIndex={scrollToIndex}
-      onLayout={
-        /* @once */
-        props.selected
-          ? chainFunctions(props.onLayout, scrollRow)
-          : props.onLayout
-      }
-      onSelectedChanged={
-        /* @once */ chainFunctions(
-          props.onSelectedChanged,
-          props.scroll !== 'none' ? scrollRow : undefined,
-        )
-      }
-      style={/* @once */ combineStyles(props.style, RowStyles)}
+      onLayout={onLayoutOnce}
+      onSelectedChanged={onSelectedChangedOnce}
+      style={styleOnce}
     />
   );
 };
