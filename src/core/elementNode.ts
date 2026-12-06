@@ -15,7 +15,8 @@ import {
   SingleBorderStyle,
   type DollarString,
 } from './intrinsicTypes.js';
-import States, { type NodeStates } from './states.js';
+import { createStates, type NodeStates } from './states.js';
+import type States from './states.js';
 import calculateFlex, { getArrayValue } from './flexLayout.js';
 import {
   log,
@@ -2104,7 +2105,7 @@ export class ElementNode {
   set states(states: NodeStates) {
     const current = this._states;
     if (current === undefined) {
-      const created = new States(this._stateChanged.bind(this), states);
+      const created = createStates(this._stateChanged.bind(this), states);
       this._states = created;
       if (this.rendered && created.length > 0) {
         this._stateChanged();
@@ -2151,7 +2152,7 @@ export class ElementNode {
   }
 
   get states(): States {
-    this._states = this._states || new States(this._stateChanged.bind(this));
+    this._states = this._states || createStates(this._stateChanged.bind(this));
     return this._states;
   }
 

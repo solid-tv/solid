@@ -91,6 +91,29 @@ describe('loadFonts', () => {
     await expect(pending).rejects.toThrow('boom');
   });
 
+  // Chrome 38 has no async functions: loadFonts chains promises itself. What
+  // `async` gave callers stays: a throw inside becomes a rejection.
+  it('is not an async function, and a synchronous throw rejects its promise', async () => {
+    const init = await freshInit();
+    const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+    expect(init.loadFonts).not.toBeInstanceOf(AsyncFunction);
+
+    prefetchFont.mockImplementationOnce(() => {
+      throw new Error('bad font');
+    });
+    let pending!: Promise<void>;
+    expect(() => {
+      pending = init.loadFonts([sdfFont]);
+    }).not.toThrow();
+    await expect(pending).rejects.toThrow('bad font');
+  });
+
+  it('resolves at once when there is nothing to load', async () => {
+    const init = await freshInit();
+    await expect(init.loadFonts([])).resolves.toBeUndefined();
+    expect(prefetchFont).not.toHaveBeenCalled();
+  });
+
   it('registers every alias of a multi-name font', async () => {
     const init = await freshInit();
     const aliased = { ...sdfFont, fontFamily: ['Roboto', 'Roboto500'] };

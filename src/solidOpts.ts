@@ -3,6 +3,7 @@ import {
   ElementNode,
   TextNode,
   log,
+  isDev,
   type ElementText,
   enqueueDelete,
 } from './core/index.js';
@@ -29,7 +30,9 @@ export default {
     return new TextNode(text);
   },
   replaceText(node: TextNode, value: string): void {
-    log('Replace Text: ', node, value);
+    if (isDev) {
+      log('Replace Text: ', node, value);
+    }
     node.text = value;
     const parent = node.parent;
     // A text node never inserted has no parent.
@@ -41,7 +44,9 @@ export default {
     node[name] = value;
   },
   insertNode(parent: ElementNode, node: SolidNode, anchor?: SolidNode): void {
-    log('INSERT: ', parent, node, anchor);
+    if (isDev) {
+      log('INSERT: ', parent, node, anchor);
+    }
 
     const prevParent = node.parent;
     parent.insertChild(node, anchor);
@@ -67,7 +72,9 @@ export default {
     return isElementText(node);
   },
   removeNode(parent: ElementNode, node: SolidNode): void {
-    log('REMOVE: ', parent, node);
+    if (isDev) {
+      log('REMOVE: ', parent, node);
+    }
 
     parent.removeChild(node);
 

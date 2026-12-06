@@ -383,7 +383,10 @@ const propagateKeyPress = (
   mappedEvent?: string,
   isUp: boolean = false,
 ): boolean => {
-  const currentTime = performance.now();
+  // Every use of the time is on a key press (a release is never throttled
+  // and never starts a window), so a release does not read the clock:
+  // performance.now() returns a heap number (12 bytes) per call.
+  const currentTime = isUp ? 0 : performance.now();
   const key: KeyNameOrKeyCode = e.key || e.keyCode;
   const sameKey = lastInputKey === key;
   lastInputKey = key;

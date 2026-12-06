@@ -170,39 +170,49 @@ function flushPendingFonts() {
  * when called before `createRenderer()`, it cannot settle until
  * `createRenderer()` has run. Do not `await` it before creating the renderer.
  */
-export async function loadFonts(fonts: FontLoadOptions[]) {
-  if (renderer !== undefined) {
-    await attachFonts(fonts);
-    return;
-  }
-
-  // Inlined so the loadFontToDom branch + import tree-shake in WebGL builds.
-  const enableDomRenderer = DOM_RENDERING && Config.domRendererEnabled;
-  const deferred: FontLoadOptions[] = [];
-
-  for (let i = 0; i < fonts.length; i++) {
-    const font = fonts[i]!;
-
-    // The DOM path registers fonts with the document, never with a stage —
-    // there is nothing to wait for, so finish it here.
-    if (enableDomRenderer) {
-      if ('fontUrl' in font) {
-        loadFontToDom(font);
-      }
-      continue;
+export function loadFonts(fonts: FontLoadOptions[]): Promise<void> {
+  // Not an async function (Chrome 38 has none). A synchronous throw still
+  // rejects the promise, as it did under `async`.
+  try {
+    if (renderer !== undefined) {
+      return attachFonts(fonts).then(toVoid);
     }
 
-    // Starts the download now; the stage-dependent half is owed until
-    // `createRenderer()` runs and `flushPendingFonts()` attaches it.
-    prefetchFont(font as lng.FontPrefetchOptions);
-    deferred.push(font);
-  }
+    // Inlined so the loadFontToDom branch + import tree-shake in WebGL builds.
+    const enableDomRenderer = DOM_RENDERING && Config.domRendererEnabled;
+    const deferred: FontLoadOptions[] = [];
 
-  if (deferred.length === 0) {
-    return;
-  }
+    for (let i = 0; i < fonts.length; i++) {
+      const font = fonts[i]!;
 
-  await new Promise<void>((resolve, reject) => {
-    pendingFontLoads.push({ fonts: deferred, resolve, reject });
-  });
+      // The DOM path registers fonts with the document, never with a stage —
+      // there is nothing to wait for, so finish it here.
+      if (enableDomRenderer) {
+        if ('fontUrl' in font) {
+          loadFontToDom(font);
+        }
+        continue;
+      }
+
+      // Starts the download now; the stage-dependent half is owed until
+      // `createRenderer()` runs and `flushPendingFonts()` attaches it.
+      prefetchFont(font as lng.FontPrefetchOptions);
+      deferred.push(font);
+    }
+
+    if (deferred.length === 0) {
+      return Promise.resolve();
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      pendingFontLoads.push({ fonts: deferred, resolve, reject });
+    });
+  } catch (error) {
+    // Rethrown inside a promise: the rejection reason is the caller's.
+    return new Promise<void>(() => {
+      throw error;
+    });
+  }
 }
+
+function toVoid(): void {}
