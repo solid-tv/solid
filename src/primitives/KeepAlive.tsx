@@ -1,7 +1,12 @@
-import { Route, RoutePreloadFuncArgs, RouteProps } from '@solidjs/router';
+import type {
+  RouteDefinition,
+  RoutePreloadFuncArgs,
+  RouteSectionProps,
+} from '@solidjs/router';
 import * as s from 'solid-js';
 import { ElementNode, activeElement } from '@solidtv/solid';
 import { chainFunctions } from './utils/chainFunctions.js';
+import { createKeptRoot } from './utils/keepAliveOwner.js';
 
 export interface KeepAliveElement {
   id: string;
@@ -9,7 +14,7 @@ export interface KeepAliveElement {
   // creates a partial entry holding only `id` + `isAlive` until the route
   // mounts, so callers must null-check before use.
   owner?: s.Owner | null;
-  children?: s.JSX.Element;
+  children?: s.Element;
   routeSignal?: s.Signal<unknown>;
   isAlive?: s.Accessor<boolean>;
   setIsAlive?: (v: boolean) => void;
@@ -129,7 +134,7 @@ const createKeepAliveComponent = (
     }
 
     if (!existing || !existing.dispose) {
-      return s.createRoot((dispose) => {
+      return createKeptRoot((dispose) => {
         const [isAlive, setIsAlive] =
           existing?.isAlive && existing?.setIsAlive
             ? [existing.isAlive, existing.setIsAlive]
@@ -163,39 +168,55 @@ const KeepAliveRouteInternal = createKeepAliveComponent(
   storeKeepAliveRoute,
 );
 
-// Cache the resolved <Route> JSX per key. Solid Router uses the routeDef
-// object itself as the route key (see @solidjs/router index.js:455), so if
-// KeepAliveRoute ever gets re-evaluated, a new routeDef would drift the key
-// and force routeStates to dispose + recreate sibling contexts (which would
-// re-invoke their components). Returning the same JSX reference keeps the
-// route key stable across re-evaluations.
+// Cache the route definition per key. Solid Router uses the routeDef object
+// itself as the route key (routing.js `key: routeDef`), so if KeepAliveRoute
+// ever gets re-evaluated, a new routeDef would drift the key and force the
+// route states to dispose + recreate sibling contexts (which would re-invoke
+// their components). Returning the same object keeps the route key stable
+// across re-evaluations.
 //
 // Note: this captures `props` at first invocation. If you rely on dynamic
 // changes to KeepAliveRoute props (e.g., a reactive `transition` or `preload`
 // reference), use a stable wrapper around them or clear this cache when
 // they change.
-const keepAliveRouteCache = new Map<string, s.JSX.Element>();
+const keepAliveRouteCache = new Map<string, RouteDefinition>();
 
 export const clearKeepAliveRouteCache = (): void => {
   keepAliveRouteCache.clear();
 };
 
-export const KeepAliveRoute = <S extends string>(
-  props: RouteProps<S> & {
-    id?: string;
-    path: string;
-    component: (
-      props: RouteProps<S> & { isAlive: s.Accessor<boolean> },
-    ) => s.JSX.Element;
-    shouldDispose?: (key: string) => boolean;
-    onRemove?: ElementNode['onRemove'];
-    onRender?: ElementNode['onRender'];
-    transition?: ElementNode['transition'];
-    preload?: (
-      args: RoutePreloadFuncArgs & { isAlive: s.Accessor<boolean> },
-    ) => void;
-  },
-) => {
+export interface KeepAliveRouteProps extends Omit<
+  RouteDefinition,
+  'component' | 'preload' | 'path'
+> {
+  id?: string;
+  path: string;
+  component: (
+    props: RouteSectionProps & { isAlive: s.Accessor<boolean> },
+  ) => s.Element;
+  shouldDispose?: (key: string) => boolean;
+  onRemove?: ElementNode['onRemove'];
+  onRender?: ElementNode['onRender'];
+  transition?: ElementNode['transition'];
+  preload?: (
+    args: RoutePreloadFuncArgs & { isAlive: s.Accessor<boolean> },
+  ) => void;
+}
+
+/**
+ * A route definition whose subtree is kept across navigations.
+ *
+ * Solid Router 2.0 builds a router from a route tree, not from `<Route>`
+ * components, so this returns a `RouteDefinition` to place in a `routes`
+ * array.
+ *
+ * ```tsx
+ * createHashRouter({
+ *   routes: [KeepAliveRoute({ path: '/browse', component: Browse })],
+ * });
+ * ```
+ */
+export const KeepAliveRoute = (props: KeepAliveRouteProps): RouteDefinition => {
   const key = props.id || props.path;
 
   const cached = keepAliveRouteCache.get(key);
@@ -264,7 +285,7 @@ export const KeepAliveRoute = <S extends string>(
         }
 
         if (!existing.dispose) {
-          return s.createRoot((dispose) => {
+          return createKeptRoot((dispose) => {
             existing.owner = s.getOwner();
             existing.dispose = dispose;
             return props.preload!({
@@ -287,7 +308,7 @@ export const KeepAliveRoute = <S extends string>(
       }
     : undefined;
 
-  const componentWrapper = (childProps: RouteProps<S>) => {
+  const componentWrapper = (childProps: RouteSectionProps) => {
     const existing = getExisting();
     // Do NOT spread `childProps`: it has a `children` getter (the router's
     // outlet) that would be invoked eagerly, creating a <Show> subscribed to
@@ -301,7 +322,7 @@ export const KeepAliveRoute = <S extends string>(
         enumerable: true,
         configurable: true,
       },
-    }) as RouteProps<S> & { isAlive: s.Accessor<boolean> };
+    }) as RouteSectionProps & { isAlive: s.Accessor<boolean> };
     return (
       <KeepAliveRouteInternal
         id={key}
@@ -314,10 +335,25 @@ export const KeepAliveRoute = <S extends string>(
     );
   };
 
-  const routeElement = (
-    <Route {...props} preload={preload} component={componentWrapper} />
-  );
+  // A plain route definition: every key but KeepAlive's own (path,
+  // matchFilters, children, info, search) passes through. Key by key: object
+  // rest and spread are not available on Chrome 38.
+  const routeElement: Record<string, unknown> = {};
+  const given = props as unknown as Record<string, unknown>;
+  for (const name in given) {
+    if (
+      name !== 'id' &&
+      name !== 'shouldDispose' &&
+      name !== 'onRemove' &&
+      name !== 'onRender' &&
+      name !== 'transition'
+    ) {
+      routeElement[name] = given[name];
+    }
+  }
+  routeElement.preload = preload;
+  routeElement.component = componentWrapper;
 
-  keepAliveRouteCache.set(key, routeElement);
-  return routeElement;
+  keepAliveRouteCache.set(key, routeElement as RouteDefinition);
+  return routeElement as RouteDefinition;
 };
