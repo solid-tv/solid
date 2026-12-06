@@ -705,9 +705,9 @@ export interface ElementNode extends RendererNode, FocusNode {
   _animationSettings?: AnimationSettings;
   _autofocus?: any;
   _containsFlexGrow?: boolean | null;
-  /** @internal flexGrow record (B8): the size before the last growth. */
+  /** @internal flexGrow/flexShrink record (B8): the size before the last growth or shrink. */
   _flexBase?: number;
-  /** @internal flexGrow record (B8): the size the last growth wrote. */
+  /** @internal flexGrow/flexShrink record (B8): the size the last growth or shrink wrote. */
   _flexGrown?: number;
   /** @internal the last x, y, width, height flex wrote with a transition */
   _flexX?: number;
