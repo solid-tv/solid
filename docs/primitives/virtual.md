@@ -39,6 +39,7 @@ import { VirtualRow, VirtualColumn } from './primitives/Virtual';
 - **bufferSize** (`number`): Number of items to pre-render above and below the visible area (default: `2`).
 - **wrap** (`boolean`): If `true`, navigation wraps around the ends of the list and scrolling loops infinitely.
 - **scrollIndex** (`number`): Specifies the index within the visible window where the focus should be anchored during scrolling.
+- **offset** (`number`): With `scroll="always"`, each press scrolls the row so the focused item sits at `offset` (in the parent's coordinates, as in `Row`). Other scroll modes ignore it.
 - **onEndReached** (`() => void`): Callback triggered when selection moves near the end of the list Requires `onEndReachedThreshold` to be set.
 - **onEndReachedThreshold** (`number`): Number from end of items when `onEndReached` will be called (default: `undefined`).
 - **debugInfo** (`boolean`): Logs internal slice recalculations and bounds shifts to console.

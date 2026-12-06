@@ -14,6 +14,8 @@ import * as lng from '@solidtv/solid';
 import {
   VirtualRow,
   VirtualColumn,
+  Row,
+  Column,
   useFocusManager,
   type KeyEventTarget,
 } from '@solidtv/solid/primitives';
@@ -1246,4 +1248,166 @@ v.describe('VirtualRow: initial selected (scroll="edge")', () => {
       v.expect(focusedId()).toBe(`v${selected}`);
     });
   }
+});
+
+// Issue #53: with scroll="always", Row puts the focused item at `offset` on
+// every press (from the first press: at mount the row stays where it is).
+// VirtualRow and VirtualColumn ignored `offset` and kept the focused item at
+// the row's own start. Row and Column are the reference here: 13 items, Right
+// (Down) 14 times, past the end, then Left (Up) 14 times, past the start.
+v.describe('VirtualRow/VirtualColumn: offset with scroll="always"', () => {
+  const thirteen = Array.from({ length: 13 }, (_, i) => i);
+  const keys = (forward: string, back: string) => [
+    ...Array<string>(14).fill(forward),
+    ...Array<string>(14).fill(back),
+  ];
+
+  async function focusedPositions(
+    ui: () => s.JSX.Element,
+    list: () => lng.ElementNode,
+    axis: 'x' | 'y',
+    presses: string[],
+    settle = flush,
+  ) {
+    dispose = await mount(ui);
+    await settle();
+    const pos = () => list()[axis] + lng.activeElement()![axis];
+    const seen = [`${focusedId()}@${pos()}`];
+    for (const key of presses) {
+      await press(key);
+      await settle();
+      seen.push(`${focusedId()}@${pos()}`);
+    }
+    dispose();
+    dispose = undefined;
+    return seen;
+  }
+
+  const rowPresses = keys('ArrowRight', 'ArrowLeft');
+  const rowReference = () => {
+    let row!: lng.ElementNode;
+    return focusedPositions(
+      () => (
+        <view width={1920} height={1080}>
+          <Row ref={row} autofocus x={50} scroll="always" offset={100}>
+            <s.For each={thirteen}>{(i) => <Item item={i} />}</s.For>
+          </Row>
+        </view>
+      ),
+      () => row,
+      'x',
+      rowPresses,
+    );
+  };
+  const virtualRow = (wrap: boolean, settle?: () => Promise<void>) => {
+    let row!: lng.ElementNode;
+    return focusedPositions(
+      () => (
+        <view width={1920} height={1080}>
+          <VirtualRow
+            ref={row}
+            autofocus
+            x={50}
+            each={thirteen}
+            displaySize={4}
+            bufferSize={2}
+            scroll="always"
+            offset={100}
+            wrap={wrap}
+          >
+            {(item) => <Item item={item()} />}
+          </VirtualRow>
+        </view>
+      ),
+      () => row,
+      'x',
+      rowPresses,
+      settle,
+    );
+  };
+
+  v.it('VirtualRow keeps the focused item at offset, as Row does', async () => {
+    const expected = await rowReference();
+    // The reference itself: at offset from the first press on.
+    v.expect(expected.slice(1).every((p) => p.endsWith('@100'))).toBe(true);
+    v.expect(await virtualRow(false)).toEqual(expected);
+  });
+
+  v.it(
+    'VirtualRow keeps the focused item at offset with animations on',
+    async () => {
+      const expected = await rowReference();
+      const settle = async () => {
+        for (let i = 0; i < 4; i++) await flush();
+      };
+      v.vi.stubGlobal('requestAnimationFrame', (cb: (time: number) => void) =>
+        setTimeout(() => cb(performance.now() + 1e6), 0),
+      );
+      lng.Config.animationsEnabled = true;
+      try {
+        v.expect(await virtualRow(false, settle)).toEqual(expected);
+      } finally {
+        lng.Config.animationsEnabled = false;
+        v.vi.unstubAllGlobals();
+      }
+    },
+  );
+
+  v.it(
+    'VirtualRow with wrap keeps the focused item at offset on every press',
+    async () => {
+      const seen = await virtualRow(true);
+      v.expect(seen.slice(1).every((p) => p.endsWith('@100'))).toBe(true);
+    },
+  );
+
+  v.it(
+    'VirtualColumn keeps the focused item at offset, as Column does',
+    async () => {
+      const presses = keys('ArrowDown', 'ArrowUp');
+      const CellV = (props: { item: number }) => (
+        <view
+          id={`v${props.item}`}
+          item={props.item}
+          width={200}
+          height={100}
+        />
+      );
+      let col!: lng.ElementNode;
+      const expected = await focusedPositions(
+        () => (
+          <view width={1920} height={1080}>
+            <Column ref={col} autofocus y={50} scroll="always" offset={100}>
+              <s.For each={thirteen}>{(i) => <CellV item={i} />}</s.For>
+            </Column>
+          </view>
+        ),
+        () => col,
+        'y',
+        presses,
+      );
+      let vcol!: lng.ElementNode;
+      const seen = await focusedPositions(
+        () => (
+          <view width={1920} height={1080}>
+            <VirtualColumn
+              ref={vcol}
+              autofocus
+              y={50}
+              each={thirteen}
+              displaySize={4}
+              scroll="always"
+              offset={100}
+            >
+              {(item) => <CellV item={item()} />}
+            </VirtualColumn>
+          </view>
+        ),
+        () => vcol,
+        'y',
+        presses,
+      );
+      v.expect(seen).toEqual(expected);
+    },
+  );
 });
