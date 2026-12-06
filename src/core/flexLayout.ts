@@ -13,7 +13,7 @@ import { isTextNode, isElementText } from './utils.js';
 // `_flexH`) and the write is skipped only when both match.
 
 /** Slot flags. */
-const FROM_RECORD = 1; // the main size came from the flexGrow record (B8)
+const FROM_RECORD = 1; // the main size came from the flex record (B8)
 const GROWN = 2;
 const SHRUNK = 4;
 
@@ -23,7 +23,7 @@ let order = new Int32Array(0); // layout position -> slot
 let flags = new Uint8Array(0);
 let mainSize = new Float64Array(0);
 let mainRead = new Float64Array(0); // the main size read from the child
-let ownSize = new Float64Array(0); // the size before flexGrow (B8)
+let ownSize = new Float64Array(0); // the size before flexGrow/flexShrink (B8)
 let marginStart = new Float64Array(0);
 let marginEnd = new Float64Array(0);
 let totalMain = new Float64Array(0);
@@ -325,17 +325,18 @@ function layout(node: ElementNode): boolean {
       cross = isRow ? c.height : c.width;
     }
 
-    // B8: flexGrow starts from the item's own size, not from the size the
-    // last pass grew it to. The record holds both; a size written since
-    // (anything but the grown one) is the new own size. With a transition
-    // the read is the animated value, so the record is kept as it is.
+    // B8: flexGrow and flexShrink start from the item's own size, not from
+    // the size the last pass grew or shrank it to. The record holds both; a
+    // size written since (anything but the flexed one) is the new own size.
+    // With a transition the read is the animated value, so the record is
+    // kept as it is.
     const read = main || 0;
     let own = read;
     let flag = 0;
     const grown = c._flexGrown;
     if (grown !== undefined) {
       if (
-        grow > 0 &&
+        (grow > 0 || (flexShrink !== undefined && flexShrink > 0)) &&
         (read === grown ||
           (isRow
             ? animates(c as ElementNode, 'w', 'width')
@@ -446,8 +447,12 @@ function layout(node: ElementNode): boolean {
       node.flexBoundary = 'fixed';
     }
 
+    // The space inside the padding.
     const availableSpace =
-      containerSize - sumOfFlexBaseSizesWithMargins - gap * (n - 1);
+      containerSize -
+      nodePaddingTotal -
+      sumOfFlexBaseSizesWithMargins -
+      gap * (n - 1);
 
     if (availableSpace > 0 && totalFlexGrow > 0) {
       for (let p = 0; p < n; p++) {
@@ -511,7 +516,7 @@ function layout(node: ElementNode): boolean {
       }
       const c = children[childIndex[k]!] as ElementNode;
       const read = mainRead[k]!;
-      if ((flag & GROWN) !== 0) {
+      if ((flag & (GROWN | SHRUNK)) !== 0) {
         const size = mainSize[k]!;
         if (
           (size !== read || c.transition) &&
@@ -522,17 +527,9 @@ function layout(node: ElementNode): boolean {
         const own = ownSize[k]!;
         if (c._flexBase !== own) c._flexBase = own;
         if (c._flexGrown !== size) c._flexGrown = size;
-      } else if ((flag & SHRUNK) !== 0) {
-        const size = mainSize[k]!;
-        if (
-          (size !== read || c.transition) &&
-          writeSize(c, isRow, read, size)
-        ) {
-          resized = true;
-        }
-        if ((flag & FROM_RECORD) !== 0) c._flexGrown = undefined;
       } else {
-        // B8: grown by an earlier pass, not by this one: back to its own size.
+        // B8: grown or shrunk by an earlier pass, not by this one: back to
+        // its own size.
         const size = ownSize[k]!;
         if (
           (size !== read || c.transition) &&
@@ -566,9 +563,20 @@ function layout(node: ElementNode): boolean {
   const crossAlign = containerCrossSize > 0;
 
   if (isRow && node._calcHeight && !node.flexCrossBoundary) {
+    // An item alignCross places sits inside the cross padding, so the row
+    // fits it with that padding; one it leaves where it is, without.
+    const crossPadding = paddingCrossStart + paddingCrossEnd;
     let maxHeight = 0;
     for (let p = 0; p < n; p++) {
-      const size = crossSize[order[p]!]!;
+      const k = order[p]!;
+      let size = crossSize[k]!;
+      if (
+        size > 0 &&
+        crossAlign &&
+        (align || (children[childIndex[k]!] as ElementNode).alignSelf)
+      ) {
+        size += crossPadding;
+      }
       if (size > maxHeight) maxHeight = size;
     }
     const newHeight = maxHeight || nodeHeight;

@@ -110,9 +110,11 @@ The measurements behind each change are in `docs/perf/log.md`.
 - **B7:** cross-axis `alignItems`/`alignSelf` `center` and `flexEnd` stay
   inside the cross padding (center was offset by `paddingTop`, flexEnd
   overflowed by it). Drop compensating offsets, if any.
-- **B8:** a `flexGrow` item is sized from its own size on every layout: it
-  shrinks back when a sibling grows, and returns to its own size when no space
-  is left (it kept its largest grown size).
+- **B8:** a `flexGrow` or `flexShrink` item is sized from its own size on
+  every layout: a grown item shrinks back when a sibling grows, a shrunk one
+  grows back when the overflow goes away, and neither keeps the size the last
+  layout gave it (a grown item kept its largest grown size; a shrunk one
+  shrank again on every layout).
 - **B9:** a wrapping container with no cross size places wrapped items on
   their own lines (they overlapped the first line).
 - **B10:** `flexWrap="wrap-reverse"` wraps, first line at the end.
@@ -121,6 +123,10 @@ The measurements behind each change are in `docs/perf/log.md`.
 - **B12:** `maxLines={1}` with a `lineHeight` of 3 or less reads it as a
   multiplier: `maxHeight = lineHeight * fontSize` (it was the bare multiplier,
   a 1.2 px tall text).
+- **B13:** `flexGrow` and `flexShrink` share the space inside the
+  container's padding (grown items overflowed the end padding).
+- **B14:** a row with no `height` fits its height to items placed by
+  `alignItems`/`alignSelf` plus the cross padding (the items overflowed it).
 
 ## Keys and focus
 
