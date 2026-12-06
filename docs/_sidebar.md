@@ -2,6 +2,7 @@
   - [Basics](/articles/basics.md)
   - [Rendering Hello World](/essentials/render.md)
   - [Migrating from @lightningtv/solid](/migrate.md)
+  - [Migration 1.x to 2.0](/articles/migration-1x-to-2.0.md)
   - [Migration 2.x to 3.0](/articles/migration-2x-to-3.0.md)
   - [Upgrading to Renderer 1.9](/articles/renderer-1.9-upgrade.md)
   - [Upgrading to 1.8](https://github.com/solid-tv/solid/blob/main/MIGRATION-1.8.md)
