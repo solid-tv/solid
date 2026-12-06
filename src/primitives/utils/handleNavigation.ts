@@ -218,10 +218,20 @@ export function handleNavigation(
  * >
  * ```
  */
-export const navigableHandleNavigation: lng.KeyHandler = function (e) {
+export const navigableHandleNavigation: lng.KeyHandler = function (
+  e,
+  _target,
+  _handlerElm,
+  mappedEvent,
+) {
+  // The key map's name for the key, so that a key mapped to a direction
+  // under another name (an Xbox D-pad's GamepadDPadLeft) moves that way.
+  const key = mappedEvent || e.key;
   return moveSelection(
     this as lngp.NavigableElement,
-    e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 1,
+    key === 'Up' || key === 'Left' || key === 'ArrowUp' || key === 'ArrowLeft'
+      ? -1
+      : 1,
   );
 };
 
@@ -345,7 +355,12 @@ export const spatialForwardFocus: lng.ForwardFocusHandler = function () {
  * >
  * ```
  */
-export const spatialHandleNavigation: lng.KeyHandler = function (e) {
+export const spatialHandleNavigation: lng.KeyHandler = function (
+  e,
+  _target,
+  _handlerElm,
+  mappedEvent,
+) {
   let selected = this.selected;
 
   if (typeof selected !== 'number' || !idxInArray(selected, this.children)) {
@@ -356,16 +371,22 @@ export const spatialHandleNavigation: lng.KeyHandler = function (e) {
   const prevChild = this.children[selected]!;
 
   const move = { x: 0, y: 0 };
-  switch (e.key) {
+  // The key map's name for the key, so that a key mapped to a direction
+  // under another name (an Xbox D-pad's GamepadDPadRight) is recognised.
+  switch (mappedEvent || e.key) {
+    case 'Left':
     case 'ArrowLeft':
       move.x = -1;
       break;
+    case 'Right':
     case 'ArrowRight':
       move.x = 1;
       break;
+    case 'Up':
     case 'ArrowUp':
       move.y = -1;
       break;
+    case 'Down':
     case 'ArrowDown':
       move.y = 1;
       break;
