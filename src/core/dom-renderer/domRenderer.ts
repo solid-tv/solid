@@ -824,8 +824,11 @@ function updateNodeStyles(node: DOMNode | DOMText) {
     }
 
     // If there's still no reason to use divBg, check out tint/gradient/subtexture/radius/bgStyle
+    // A dashed border's layer (z-index -1) paints above divBg but below an
+    // <img> placed straight in node.div, so the image goes into divBg.
     if (!needsBackgroundLayer && rawImgSrc) {
       needsBackgroundLayer =
+        needsDashedBorderLayer ||
         hasTint ||
         !!gradient ||
         srcPos !== null ||

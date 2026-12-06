@@ -1008,7 +1008,7 @@ export interface ElementNode extends RendererNode, FocusNode {
    *
    * @see https://solid-tv.github.io/solid/#/essentials/effects
    */
-  dashedBorder?: Partial<DashedBorderProps>;
+  dashedBorder?: AddColorString<Partial<DashedBorderProps>>;
   /**
    * The margin on the bottom side of the element for a flexItem.
    *
@@ -3524,6 +3524,15 @@ export function createRawShaderAccessor<T>(key: keyof StyleEffects) {
   return {
     set(this: ElementNode, value: T) {
       const shader = this.lng.shader as IRendererShader | null | undefined;
+      if ((value as unknown) == null) {
+        // Clear the shader this accessor made; createShader would make one
+        // with the type's defaults. A shader made otherwise is not ours.
+        if (shader != null && gradientShaders.get(shader) === key) {
+          this._shaderProps = undefined;
+          this.lng.shader = null;
+        }
+        return;
+      }
       if (
         shader != null &&
         isObject(value) &&
@@ -3709,5 +3718,7 @@ Object.defineProperties(ElementNode.prototype, {
   radialGradient:
     createRawShaderAccessor<RadialGradientProps>('radialGradient'),
   dashedBorder:
-    createRawShaderAccessor<Partial<DashedBorderProps>>('dashedBorder'),
+    createRawShaderAccessor<AddColorString<Partial<DashedBorderProps>>>(
+      'dashedBorder',
+    ),
 });

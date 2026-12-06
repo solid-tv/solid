@@ -48,7 +48,7 @@ export interface Effects {
   linearGradient?: Partial<ShaderLinearGradientProps>;
   radialGradient?: Partial<ShaderRadialGradientProps>;
   holePunch?: Partial<ShaderHolePunchProps>;
-  dashedBorder?: Partial<ShaderDashedBorderProps>;
+  dashedBorder?: AddColorString<Partial<ShaderDashedBorderProps>>;
   shadow?: Partial<ShaderShadowProps>;
   rounded?: Partial<ShaderRoundedProps>;
   borderRadius?: Partial<BorderRadius>;

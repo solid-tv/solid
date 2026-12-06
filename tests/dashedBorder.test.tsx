@@ -13,6 +13,8 @@ const RED_CSS = 'rgba(255,0,0,1)';
 type DomHandle = {
   div: HTMLElement;
   divBorder?: HTMLElement;
+  divBg?: HTMLElement;
+  imgEl?: HTMLImageElement;
   shader: { shaderType: string; props: Record<string, unknown> };
 };
 const dom = (node: lng.ElementNode) => node.lng as unknown as DomHandle;
@@ -77,6 +79,42 @@ v.describe('dashedBorder', () => {
     });
     await tick();
     v.expect(dom(node).divBorder).toBeUndefined();
+    dispose();
+  });
+
+  v.test('setting it to undefined removes the shader', async () => {
+    const { node, dispose } = renderView({
+      dashedBorder: { width: 2, color: RED },
+    });
+    await tick();
+    node.dashedBorder = undefined;
+    await tick();
+    v.expect(dom(node).shader).toBeNull();
+    v.expect(dom(node).divBorder).toBeUndefined();
+    dispose();
+  });
+
+  v.test('undefined leaves a shader it did not make', async () => {
+    const { node, dispose } = renderView({ borderRadius: 8 });
+    await tick();
+    const shader = dom(node).shader;
+    node.dashedBorder = undefined;
+    v.expect(dom(node).shader).toBe(shader);
+    dispose();
+  });
+
+  v.test('an image without a radius stays below the border layer', async () => {
+    const { node, dispose } = renderView({
+      src: 'poster.png',
+      dashedBorder: { width: 2, color: RED },
+    });
+    await tick();
+    const { div, divBg, divBorder, imgEl } = dom(node);
+    // Both layers sit at z-index -1, so the later one in the tree paints on
+    // top: the image must be inside divBg, and divBg before divBorder.
+    v.expect(imgEl!.parentElement).toBe(divBg);
+    const layers = Array.from(div.children);
+    v.expect(layers.indexOf(divBg!)).toBeLessThan(layers.indexOf(divBorder!));
     dispose();
   });
 });

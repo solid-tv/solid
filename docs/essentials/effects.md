@@ -39,7 +39,7 @@ const style = {
 
 ## Dashed Border
 
-`dashedBorder` clips the node's fill to a rounded rectangle and draws a dashed border inside its edge, e.g. for an empty placeholder. The dashes follow the corners, and the dash and gap are stretched slightly so that a whole number of dashes fits the perimeter. A transparent node draws only the dashes. A `gap` of 0 draws a solid border. It is a shader of its own, so it can't be combined with `border`, `borderRadius` or `shadow` on the same node. Needs `@solidtv/renderer` 2.0.9 or later.
+`dashedBorder` clips the node's fill to a rounded rectangle and draws a dashed border inside its edge, e.g. for an empty placeholder. The dashes follow the corners, and the dash and gap are stretched slightly so that a whole number of dashes fits the perimeter. A transparent node draws only the dashes. A `gap` of 0 draws a solid border. It is a shader of its own, so it can't be combined with `border`, `borderRadius` or `shadow` on the same node. Its `color` takes a hex string such as `"#ffffff33"` (converted by the [hex color transform](../tools/hex_color_transform.md)) or a number such as `0xffffff33`. Needs `@solidtv/renderer` 2.0.9 or later.
 
 ```jsx
 <view
@@ -48,7 +48,7 @@ const style = {
   dashedBorder={{
     radius: 16,
     width: 2,
-    color: 0xffffff33,
+    color: '#ffffff33',
     dash: 10,
     gap: 10,
   }}
