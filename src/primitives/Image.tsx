@@ -13,39 +13,44 @@ export const Image: Component<ImageProps> = (props) => {
   const [texture, setTexture] = createSignal<ImageTexture | null>(null);
   const [src, setSrc] = createSignal<string | null>(props.placeholder || null);
 
-  createRenderEffect(() => {
-    if (Config.domRendererEnabled) {
-      const img = new window.Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        setSrc(props.src);
-      };
-      if (props.fallback) {
-        img.onerror = () => {
-          if (props.fallback === props.placeholder) {
-            return;
-          }
-          setSrc(props.fallback!);
-        };
-      }
-      img.src = props.src;
+  const useFallback = () => {
+    if (props.fallback === props.placeholder) {
       return;
     }
+    setSrc(props.fallback!);
+  };
 
-    const srcTexture = renderer.createTexture('ImageTexture', props);
-
-    if (props.fallback) {
-      srcTexture.once('failed', () => {
-        if (props.fallback === props.placeholder) {
-          return;
+  // The compute reads what the image is loaded from: `src` on the DOM
+  // renderer, and on WebGL every prop the renderer builds the texture from.
+  createRenderEffect(
+    () => ({
+      fallback: props.fallback,
+      source: Config.domRendererEnabled
+        ? props.src
+        : renderer.createTexture('ImageTexture', props),
+    }),
+    ({ fallback, source }) => {
+      if (typeof source === 'string') {
+        const img = new window.Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          setSrc(source);
+        };
+        if (fallback) {
+          img.onerror = useFallback;
         }
-        setSrc(props.fallback!);
-      });
-    }
+        img.src = source;
+        return;
+      }
 
-    // Renderer 2.x loads a texture only once a node shows it
-    setTexture(srcTexture);
-  });
+      if (fallback) {
+        source.once('failed', useFallback);
+      }
+
+      // Renderer 2.x loads a texture only once a node shows it
+      setTexture(source);
+    },
+  );
 
   return (
     <view

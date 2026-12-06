@@ -446,55 +446,70 @@ export function useMouse<TApp extends ElementNode = ElementNode>(
   makeEventListener(window, 'wheel', handleScroll);
   makeEventListener(window, 'click', handleClickContext);
   makeEventListener(window, 'mousedown', handleMouseDownContext);
-  createEffect(() => {
-    if (!scheduled()) return;
+  createEffect(
+    () => {
+      // The schedule tick and the pointer position are tracked here.
+      // `scheduled()` registers an onCleanup, which a compute may do and a
+      // tracked effect may not. The effect below walks plain ElementNodes
+      // and tracks nothing.
+      if (!scheduled()) return null;
+      return { x: pos.x, y: pos.y };
+    },
+    (coords) => {
+      if (!coords) return;
 
-    const path = getChildrenByPosition(myApp, pos.x, pos.y, respectClipping);
-    let activeElm: ElementNode | undefined;
-    for (let i = path.length - 1; i >= 0; i--) {
-      const el = path[i]!;
-      if (
-        el.onEnter ||
-        el.onMouseClick ||
-        el.onFocus ||
-        el[focusKey] ||
-        (hoverState && el[hoverState])
-      ) {
-        activeElm = el;
-        break;
+      const path = getChildrenByPosition(
+        myApp,
+        coords.x,
+        coords.y,
+        respectClipping,
+      );
+      let activeElm: ElementNode | undefined;
+      for (let i = path.length - 1; i >= 0; i--) {
+        const el = path[i]!;
+        if (
+          el.onEnter ||
+          el.onMouseClick ||
+          el.onFocus ||
+          el[focusKey] ||
+          (hoverState && el[hoverState])
+        ) {
+          activeElm = el;
+          break;
+        }
       }
-    }
 
-    if (!activeElm) {
-      if (previousElement && hoverState) {
+      if (!activeElm) {
+        if (previousElement && hoverState) {
+          removeCustomStateFromElement(previousElement, hoverState);
+          previousElement = null;
+        }
+        return;
+      }
+
+      let p = activeElm.parent;
+      while (p?.forwardStates) {
+        activeElm = p;
+        p = p.parent;
+      }
+
+      // Update Row & Column Selected property
+      const activeElmParent = activeElm.parent;
+      if (activeElmParent?.selected !== undefined) {
+        activeElmParent.selected = activeElmParent.children.indexOf(activeElm);
+      }
+
+      if (previousElement && previousElement !== activeElm && hoverState) {
         removeCustomStateFromElement(previousElement, hoverState);
-        previousElement = null;
       }
-      return;
-    }
 
-    let p = activeElm.parent;
-    while (p?.forwardStates) {
-      activeElm = p;
-      p = p.parent;
-    }
+      if (hoverState) {
+        addCustomStateToElement(activeElm, hoverState);
+      } else {
+        activeElm.setFocus();
+      }
 
-    // Update Row & Column Selected property
-    const activeElmParent = activeElm.parent;
-    if (activeElmParent?.selected !== undefined) {
-      activeElmParent.selected = activeElmParent.children.indexOf(activeElm);
-    }
-
-    if (previousElement && previousElement !== activeElm && hoverState) {
-      removeCustomStateFromElement(previousElement, hoverState);
-    }
-
-    if (hoverState) {
-      addCustomStateToElement(activeElm, hoverState);
-    } else {
-      activeElm.setFocus();
-    }
-
-    previousElement = activeElm;
-  });
+      previousElement = activeElm;
+    },
+  );
 }

@@ -64,30 +64,41 @@ export function MarqueeText(props: MarqueeTextProps) {
   const isTextOverflowing = s.createMemo(() => textWidth() > props.clipWidth - SAFETY_MARGIN)
   const shouldScroll = s.createMemo(() => props.marquee && isTextOverflowing())
 
-  const wasFocusedBefore = s.createMemo<boolean>(p => p || props.marquee, false)
+  const wasFocusedBefore = s.createMemo<boolean>(p => p || props.marquee)
 
-  s.createEffect(() => {
-    if (shouldScroll()) {
+  // The compute reads everything the animation is built from, so the effect
+  // restarts it when any of them changes; null while the text does not scroll.
+  s.createEffect(
+    () => shouldScroll()
+      ? {
+          distance: textWidth() + scrollGap(),
+          speed: speed(),
+          delay: delay(),
+          easing: props.easing,
+        }
+      : null,
+    (scroll) => {
+      if (!scroll) return
 
       const options: lng.AnimationSettings = {
-        duration: (textWidth() + scrollGap()) / speed() * 1000,
-        delay: delay(),
+        duration: scroll.distance / scroll.speed * 1000,
+        delay: scroll.delay,
         loop: true,
-        easing: props.easing,
+        easing: scroll.easing,
       }
 
       text1.lng.x = 0
-      text2.lng.x = textWidth() + scrollGap()
+      text2.lng.x = scroll.distance
 
-      const a1 = text1.lng.animate!({x: -textWidth() -scrollGap()}, options).start()
+      const a1 = text1.lng.animate!({x: -scroll.distance}, options).start()
       const a2 = text2.lng.animate!({x: 0}, options).start()
 
-      s.onCleanup(() => {
+      return () => {
         a1.stop()
         a2.stop()
-      })
-    }
-  })
+      }
+    },
+  )
 
   const events = {loaded(el: lng.ElementNode) {setTextWidth(el.width)}}
 
