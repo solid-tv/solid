@@ -128,13 +128,12 @@ v.describe('Exports: runtime export names of every entry point', () => {
   });
 
   v.test(
-    '@solidtv/solid/primitives (src/primitives/index.ts): 64 names',
+    '@solidtv/solid/primitives (src/primitives/index.ts): 62 names',
     () => {
       v.expect(names(primitives)).toEqual([
         'ALPHA_FULL',
         'ALPHA_NONE',
         'Announcer',
-        'BorderBoxStyle',
         'Column',
         'FPSCounter',
         'FadeInOut',
@@ -154,7 +153,6 @@ v.describe('Exports: runtime export names of every entry point', () => {
         'Visible',
         'activeElement',
         'addCustomStateToElement',
-        'borderBox',
         'chainFunctions',
         'chainRefs',
         'checkIsInNonScrollableZone',

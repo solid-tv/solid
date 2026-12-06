@@ -39,7 +39,6 @@
   - [Portal](/primitives/portal.md)
   - [Accessibility / Announcer](/primitives/a11y.md)
   - [Image Component](/primitives/image.md)
-  - [borderBox](/primitives/borderBox.md)
   - [createBlurredImage](/primitives/createBlurredImage.md)
   - [FPS Counter](/primitives/fpscounter.md)
   - [LazyUp](/primitives/lazyUp.md)

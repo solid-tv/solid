@@ -1,7 +1,6 @@
 export * from './useFocusManager.js';
 export * from './announcer/index.js';
 export * from './createInfiniteItems.js';
-export * from './borderBox.jsx';
 export * from './useMouse.js';
 export * from './portal.jsx';
 export * from './Lazy.jsx';
