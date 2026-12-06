@@ -84,7 +84,7 @@ type KeyHandler = (
   e: KeyboardEvent,
   target: ElementNode, // the element whose handler is running
   handlerElm: ElementNode, // the focused leaf element
-  mappedEvent?: string, // capture-phase handlers only
+  mappedEvent?: string, // the key map's name for the key, e.g. 'Left'
 ) => boolean | void;
 ```
 

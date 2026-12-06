@@ -18,7 +18,14 @@ let dispose: () => void;
 
 v.beforeAll(async () => {
   dispose = renderer.render(() => {
-    useFocusManager();
+    // An Xbox controller's D-pad reports these names instead of Arrow*.
+    // Unique names, so leaving them in the shared key map is harmless.
+    useFocusManager({
+      Left: 'GamepadDPadLeft',
+      Right: 'GamepadDPadRight',
+      Up: 'GamepadDPadUp',
+      Down: 'GamepadDPadDown',
+    });
     return (
       <view
         ref={grid}
@@ -113,5 +120,21 @@ v.describe('spatialHandleNavigation', () => {
 
     key('ArrowLeft'); // 2 -> 1
     v.assert.equal(grid.selected, 1);
+  });
+
+  v.test('moves for keys mapped to a direction under another name', () => {
+    focusChild(0);
+
+    key('GamepadDPadRight'); // 0 -> 1
+    v.assert.equal(grid.selected, 1);
+
+    key('GamepadDPadDown'); // 1 -> 4
+    v.assert.equal(grid.selected, 4);
+
+    key('GamepadDPadLeft'); // 4 -> 3
+    v.assert.equal(grid.selected, 3);
+
+    key('GamepadDPadUp'); // 3 -> 0
+    v.assert.equal(grid.selected, 0);
   });
 });

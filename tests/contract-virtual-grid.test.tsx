@@ -18,6 +18,7 @@ import {
   VirtualGrid,
   useFocusManager,
   type KeyEventTarget,
+  type KeyMap,
 } from '@solidtv/solid/primitives';
 import { renderer } from './setup.js';
 
@@ -34,9 +35,9 @@ async function press(...names: string[]) {
   }
 }
 
-async function mount(ui: () => s.JSX.Element) {
+async function mount(ui: () => s.JSX.Element, keyMap?: Partial<KeyMap>) {
   const dispose = renderer.render(() => {
-    useFocusManager(undefined, keys as unknown as KeyEventTarget);
+    useFocusManager(keyMap, keys as unknown as KeyEventTarget);
     return ui();
   }) as unknown as () => void;
   await flush();
@@ -244,6 +245,36 @@ v.describe('VirtualGrid', () => {
       }
       // It was two per row change and none within a row.
       v.expect(passes).toEqual([0, 1, 1, 1, 0, 1, 1]);
+    },
+  );
+
+  v.it(
+    'left/right follow the mapped direction for a key with another name (an Xbox D-pad)',
+    async () => {
+      dispose = await mount(
+        () => (
+          <view width={1920} height={1080}>
+            <VirtualGrid
+              autofocus
+              y={40}
+              width={700}
+              columns={3}
+              rows={2}
+              buffer={1}
+              each={range(20)}
+            >
+              {(item) => <Cell item={item()} />}
+            </VirtualGrid>
+          </view>
+        ),
+        // Unique names, so leaving them in the shared key map is harmless.
+        { Left: 'GamepadDPadLeft', Right: 'GamepadDPadRight' },
+      );
+      v.expect(focusedId()).toBe('g0');
+      await press('GamepadDPadRight', 'GamepadDPadRight');
+      v.expect(focusedId()).toBe('g2');
+      await press('GamepadDPadLeft');
+      v.expect(focusedId()).toBe('g1');
     },
   );
 
