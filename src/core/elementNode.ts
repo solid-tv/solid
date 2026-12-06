@@ -3396,6 +3396,7 @@ Object.defineProperties(ElementNode.prototype, {
     },
     set(this: ElementNode, v: unknown) {
       textPropsFor(this).fontStyle = v;
+      this._textLayoutDirty();
     },
   },
   letterSpacing: {

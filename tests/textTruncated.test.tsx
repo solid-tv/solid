@@ -9,7 +9,6 @@ import { renderer } from './setup.js';
 const settle = (ms = 20) => new Promise<void>((r) => setTimeout(r, ms));
 
 const proto = HTMLElement.prototype;
-const savedRect = proto.getBoundingClientRect;
 const savedScrollHeight = Object.getOwnPropertyDescriptor(
   Element.prototype,
   'scrollHeight',
@@ -49,7 +48,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  proto.getBoundingClientRect = savedRect;
+  // Not an own property of HTMLElement.prototype before the stub: delete it,
+  // or it hides Element.prototype's (and any spy on it) in later files of
+  // the worker (isolate: false).
+  delete (proto as { getBoundingClientRect?: unknown }).getBoundingClientRect;
   Object.defineProperty(Element.prototype, 'scrollHeight', savedScrollHeight);
   Object.defineProperty(Element.prototype, 'clientHeight', savedClientHeight);
 });
