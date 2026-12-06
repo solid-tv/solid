@@ -134,7 +134,7 @@ export function MarqueeText(props: MarqueeTextProps) {
  * ```
  */
 export function Marquee(props: MarqueeProps) {
-  const [clipWidth, setClipWidth] = s.createSignal(props.width || 0);
+  const [clipWidth, setClipWidth] = s.createSignal(s.untrack(() => props.width || 0));
   const clipHeight = s.createMemo(() => props.height || props.textProps?.lineHeight || ((props.textProps?.fontSize || 16) * 1.5));
 
   // Made once: Solid 2.0 has no `/* @once */`, and a call in the JSX below

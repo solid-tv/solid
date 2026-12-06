@@ -57,14 +57,14 @@ v.test('static JSX props reach the node (Solid 2.0 createElement staticProps)', 
   let node!: lng.ElementNode
 
   const dispose = renderer.render(() => <>
-    <view ref={node} width={100} height={50} x={7} y={9} color="#ff0000ff" />
+    <view ref={node} width={100} height={50} x={7} y={9} color={0xff0000ff} />
   </>)
 
   v.assert.equal(node.width, 100, 'width')
   v.assert.equal(node.height, 50, 'height')
   v.assert.equal(node.x, 7, 'x')
   v.assert.equal(node.y, 9, 'y')
-  v.assert.equal(node.color, '#ff0000ff', 'color')
+  v.assert.equal(node.color, 0xff0000ff, 'color')
 
   dispose()
 })

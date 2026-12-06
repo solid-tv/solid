@@ -59,7 +59,7 @@ function createLazy<T>(
   // the nav handler and the preload timer, some of them inside this
   // component's owner, which Solid 2.0 rejects by default.
   const [offset, setOffset] = s.createSignal<number>(
-    props.sync ? props.upCount : 0,
+    s.untrack(() => (props.sync ? props.upCount : 0)),
     { ownedWrite: true },
   );
   let preloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -98,7 +98,7 @@ function createLazy<T>(
     },
   );
 
-  if (!props.sync || props.eagerLoad) {
+  if (s.untrack(() => !props.sync || props.eagerLoad)) {
     // Runs again when `each`, `upCount` or `eagerLoad` changes, as the 1.x
     // effect did: it read all three before its first timer.
     s.createEffect(
@@ -124,7 +124,8 @@ function createLazy<T>(
             lng.scheduleTask(loadItems);
           }
         };
-        loadItems();
+        // untrack: loadItems reads props and `offset` now and from its timers.
+        s.untrack(loadItems);
       },
     );
   }
@@ -140,7 +141,7 @@ function createLazy<T>(
       }
       if (itemLength !== len) {
         itemLength = len;
-        if (viewRef && !viewRef.noRefocus && lng.hasFocus(viewRef)) {
+        if (viewRef && !viewRef.noRefocus && s.untrack(() => lng.hasFocus(viewRef))) {
           // Clamp selected so a shrunk list doesn't refocus a disposed index.
           if (typeof viewRef.selected === 'number' && viewRef.selected >= len) {
             viewRef.selected = Math.max(0, len - 1);

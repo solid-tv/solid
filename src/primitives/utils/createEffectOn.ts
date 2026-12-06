@@ -1,4 +1,4 @@
-import { createEffect, type Accessor } from 'solid-js';
+import { createEffect, untrack, type Accessor } from 'solid-js';
 
 type Deps<S> = Accessor<S> | ReadonlyArray<Accessor<unknown>>;
 
@@ -41,6 +41,10 @@ export function createEffectOn<S, R>(
     }
     const currentPrevInput = prevInput;
     prevInput = input;
-    prevValue = fn(input, currentPrevInput, prevValue);
+    // untrack, as on() ran its callback: an effect callback never tracks,
+    // but in dev Solid 2.0 warns about a signal read there
+    // (STRICT_READ_UNTRACKED) unless the read is marked as deliberate.
+    const previous = prevValue;
+    prevValue = untrack(() => fn(input, currentPrevInput, previous));
   });
 }

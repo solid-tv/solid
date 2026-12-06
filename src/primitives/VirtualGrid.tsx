@@ -251,7 +251,7 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>): s.Element {
 
   createEffectOn([() => props.selected, items], updateSelected);
 
-  createEffectOn(items, (gridItems, _prevGridItems, prevSize: number | undefined) => {
+  createEffectOn<readonly T[], number | undefined>(items, (gridItems, _prevGridItems, prevSize) => {
     if (!viewRef) return;
 
     if (cachedSelected !== undefined) {

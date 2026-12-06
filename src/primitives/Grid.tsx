@@ -39,11 +39,14 @@ export function Grid<T>(props: GridProps<T>): JSXElement {
   createEffect(
     () => [props.selected, props.items?.length] as const,
     ([selected, length]) => {
-      const currentIndex = untrack(focusedIndex);
-      if (selected === currentIndex) return;
-      if (selected !== undefined && length! > selected) {
-        moveFocus(selected - currentIndex);
-      }
+      // untrack: moveFocus reads the index, the columns and the items.
+      untrack(() => {
+        const currentIndex = focusedIndex();
+        if (selected === currentIndex) return;
+        if (selected !== undefined && length! > selected) {
+          moveFocus(selected - currentIndex);
+        }
+      });
     },
   );
 
@@ -116,7 +119,7 @@ export function Grid<T>(props: GridProps<T>): JSXElement {
   createEffect(
     () => (props.items ? props.items.length : 0),
     (length) => {
-      if (length > 0 && gridRef && hasFocus(gridRef)) {
+      if (length > 0 && gridRef && untrack(() => hasFocus(gridRef))) {
         queueMicrotask(() => focus())
       }
     },

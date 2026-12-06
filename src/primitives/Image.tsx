@@ -1,4 +1,10 @@
-import { type Component, createRenderEffect, createSignal } from 'solid-js';
+import {
+  type Component,
+  createEffect,
+  createMemo,
+  createSignal,
+  untrack,
+} from 'solid-js';
 import { ImageTexture, renderer, type NodeProps } from '@solidtv/solid';
 import { Config } from '../core/config.js';
 
@@ -10,8 +16,9 @@ export interface ImageProps extends NodeProps {
 }
 
 export const Image: Component<ImageProps> = (props) => {
-  const [texture, setTexture] = createSignal<ImageTexture | null>(null);
-  const [src, setSrc] = createSignal<string | null>(props.placeholder || null);
+  const [src, setSrc] = createSignal<string | null>(
+    untrack(() => props.placeholder || null),
+  );
 
   const useFallback = () => {
     if (props.fallback === props.placeholder) {
@@ -20,17 +27,26 @@ export const Image: Component<ImageProps> = (props) => {
     setSrc(props.fallback!);
   };
 
-  // The compute reads what the image is loaded from: `src` on the DOM
-  // renderer, and on WebGL every prop the renderer builds the texture from.
-  createRenderEffect(
-    () => ({
-      fallback: props.fallback,
-      source: Config.domRendererEnabled
-        ? props.src
-        : renderer.createTexture('ImageTexture', props),
-    }),
-    ({ fallback, source }) => {
-      if (typeof source === 'string') {
+  // WebGL: a texture built from the props, and built again when one of the
+  // props the renderer reads for it changes. A memo, not a signal written
+  // from a render effect: Solid 2.0 rejects that write. Renderer 2.x loads
+  // the texture only once a node shows it.
+  const texture = createMemo<ImageTexture | null>(() => {
+    if (Config.domRendererEnabled) {
+      return null;
+    }
+    const srcTexture = renderer.createTexture('ImageTexture', props);
+    if (props.fallback) {
+      srcTexture.once('failed', useFallback);
+    }
+    return srcTexture;
+  });
+
+  // The DOM renderer: load the image, then show it.
+  if (Config.domRendererEnabled) {
+    createEffect(
+      () => ({ source: props.src, fallback: props.fallback }),
+      ({ source, fallback }) => {
         const img = new window.Image();
         img.crossOrigin = 'anonymous';
         img.onload = () => {
@@ -40,17 +56,9 @@ export const Image: Component<ImageProps> = (props) => {
           img.onerror = useFallback;
         }
         img.src = source;
-        return;
-      }
-
-      if (fallback) {
-        source.once('failed', useFallback);
-      }
-
-      // Renderer 2.x loads a texture only once a node shows it
-      setTexture(source);
-    },
-  );
+      },
+    );
+  }
 
   return (
     <view

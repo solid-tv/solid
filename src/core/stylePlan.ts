@@ -5,6 +5,7 @@
 // object on each apply, so getters are read at the same moments as before.
 //
 // No imports from the rest of core: elementNode.ts imports this file.
+import { $PROXY } from 'solid-js';
 
 /** One `$state` block, compiled. */
 export interface BlockPlan {
@@ -63,7 +64,13 @@ const shaderParses: Record<string, WeakMap<object, ShaderParse>> = {
   shadow: new WeakMap(),
 };
 
+// A getter, or any key of a Solid proxy (a store): Solid 2.0 reports a
+// store's keys as data properties, where 1.x reported getters. Each read is
+// still live, and the store can gain or lose keys with the same identity.
 function isGetter(obj: object, key: string): boolean {
+  if ($PROXY in obj) {
+    return true;
+  }
   const desc = Object.getOwnPropertyDescriptor(obj, key);
   return desc !== undefined && desc.get !== undefined;
 }

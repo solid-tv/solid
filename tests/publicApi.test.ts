@@ -12,9 +12,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as main from '@solidtv/solid';
 import * as primitives from '@solidtv/solid/primitives';
-// vitest aliases @solidjs/router to tests/stubs/solidjs-router.ts. That does
-// not change this entry's export list: it re-exports nothing from the router
-// (checked against TypeScript's export list, which resolves the real package).
+// This entry re-exports nothing from @solidjs/router itself.
 import * as router from '@solidtv/solid/primitives/router';
 import * as devtools from '@solidtv/solid/devtools';
 import jsxLocator from '@solidtv/solid/devtools/jsx-locator';
@@ -24,7 +22,7 @@ import * as focusManager from '@solidtv/solid/focusManager';
 const names = (mod: object) => Object.keys(mod).sort();
 
 v.describe('Exports: runtime export names of every entry point', () => {
-  v.test('@solidtv/solid (src/index.ts): 99 names', () => {
+  v.test('@solidtv/solid (src/index.ts): 100 names', () => {
     v.expect(names(main)).toEqual([
       'Config',
       'DOMNode',
@@ -32,20 +30,21 @@ v.describe('Exports: runtime export names of every entry point', () => {
       'DOM_RENDERING',
       'Dynamic',
       'ElementNode',
-      'ErrorBoundary',
+      'Errored',
       'For',
-      'Index',
+      'Loading',
       'Match',
       'NodeType',
+      'Repeat',
+      'Reveal',
       'SHADERS_ENABLED',
       'Show',
-      'Suspense',
-      'SuspenseList',
       'Switch',
       'Text',
       'TextNode',
       'View',
       'activeElement',
+      'applyRef',
       'assertTruthy',
       'clamp',
       'clearTasks',
@@ -99,6 +98,7 @@ v.describe('Exports: runtime export names of every entry point', () => {
       'memo',
       'mergeProps',
       'mod',
+      'ref',
       'registerDefaultShader',
       'registerDefaultShaderDashedBorder',
       'registerDefaultShaderHolePunch',
@@ -124,7 +124,6 @@ v.describe('Exports: runtime export names of every entry point', () => {
       'supportsOnlyWebGL2',
       'supportsWebGL',
       'supportsWebGL2',
-      'use',
     ]);
   });
 
@@ -144,11 +143,11 @@ v.describe('Exports: runtime export names of every entry point', () => {
         'Image',
         'LazyColumn',
         'LazyRow',
+        'Loading',
         'Marquee',
         'MarqueeText',
         'Portal',
         'Row',
-        'Suspense',
         'VirtualColumn',
         'VirtualGrid',
         'VirtualRow',
@@ -204,7 +203,6 @@ v.describe('Exports: runtime export names of every entry point', () => {
     '@solidtv/solid/primitives/router (src/primitives/routerIndex.ts): 16 names',
     () => {
       v.expect(names(router)).toEqual([
-        'HashRouter',
         'KeepAlive',
         'KeepAliveRoute',
         'SUPPORTS_PROXY',
@@ -213,6 +211,7 @@ v.describe('Exports: runtime export names of every entry point', () => {
         'clearKeepAliveRoute',
         'clearKeepAliveRouteCache',
         'collectDynamicParams',
+        'createHashRouter',
         'createMemoWithoutProxy',
         'hashParser',
         'keepAliveRouteElements',
@@ -283,10 +282,10 @@ v.describe('Exports: runtime export names of every entry point', () => {
   );
 });
 
-// vite-plugin-solid runs with these options in the demo app (vite.config.js),
-// and the compiled JSX imports the universal-renderer helpers from
-// @solidtv/solid. Compile a component that uses every JSX form apps use and
-// read back what the compiler imports.
+// @solidjs/vite-plugin runs Solid 2.0's compiler with these options in an
+// app's vite.config, and the compiled JSX imports the universal-renderer
+// helpers from @solidtv/solid. Compile a component that uses every JSX form
+// apps use and read back what the compiler imports.
 const COMPILER_HELPERS = [
   'createComponent',
   'createElement',
@@ -296,9 +295,9 @@ const COMPILER_HELPERS = [
   'insertNode',
   'memo',
   'mergeProps',
+  'ref',
   'setProp',
   'spread',
-  'use',
 ];
 
 const COMPONENT = `
@@ -322,31 +321,38 @@ export const App = (props) => {
 };
 `;
 
-/** Compiles COMPONENT as the demo app does in dev (jsx-locator included). */
+/**
+ * Compiles COMPONENT as an app does in dev: the plugin's `babel` option runs
+ * the jsx-locator over the JSX first, then Solid's compiler lowers it.
+ */
 function compile(): string {
-  // @babel/core and babel-preset-solid are vite-plugin-solid's own deps.
-  const fromVitePluginSolid = createRequire(
-    createRequire(import.meta.url).resolve('vite-plugin-solid'),
+  // @babel/core and @solidjs/compiler are @solidjs/vite-plugin's own.
+  const fromVitePlugin = createRequire(
+    createRequire(import.meta.url).resolve('@solidjs/vite-plugin'),
   );
-  const babel = fromVitePluginSolid('@babel/core') as {
+  const babel = fromVitePlugin('@babel/core') as {
     transformSync: (code: string, opts: object) => { code: string } | null;
   };
-  return babel.transformSync(COMPONENT, {
+  const compiler = fromVitePlugin('@solidjs/compiler') as {
+    transform: (code: string, opts: object) => { code: string };
+  };
+  const located = babel.transformSync(COMPONENT, {
     filename: '/app/src/App.jsx',
     cwd: '/app',
     babelrc: false,
     configFile: false,
+    parserOpts: { plugins: ['jsx'] },
     plugins: [jsxLocator],
-    presets: [
-      [
-        fromVitePluginSolid.resolve('babel-preset-solid'),
-        { moduleName: '@solidtv/solid', generate: 'universal', builtIns: [] },
-      ],
-    ],
   })!.code;
+  return compiler.transform(located, {
+    filename: '/app/src/App.jsx',
+    moduleName: '@solidtv/solid',
+    generate: 'universal',
+    builtIns: [],
+  }).code;
 }
 
-v.describe('Compiler contract: vite-plugin-solid universal output', () => {
+v.describe('Compiler contract: @solidjs/vite-plugin universal output', () => {
   const code = compile();
 
   v.test(

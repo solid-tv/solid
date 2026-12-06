@@ -40,7 +40,7 @@ function createVirtual<T>(
   const axis = isRow ? 'x' : 'y';
   // ownedWrite: written from key handlers, which the focus manager runs
   // inside its owner; Solid 2.0 rejects such a write otherwise.
-  const [cursor, setCursor] = s.createSignal(props.selected ?? 0, {
+  const [cursor, setCursor] = s.createSignal(s.untrack(() => props.selected ?? 0), {
     ownedWrite: true,
   });
   const bufferSize = s.createMemo(() => props.bufferSize || 2);
@@ -49,10 +49,10 @@ function createVirtual<T>(
   const itemCount = s.createMemo(() => items().length);
   const scrollType = s.createMemo(() => props.scroll || 'auto');
 
-  const initiallyLocked =
-    !!props.skipInitialWrap &&
-    !!props.wrap &&
-    (props.selected ?? 0) === 0;
+  const initiallyLocked = s.untrack(
+    () =>
+      !!props.skipInitialWrap && !!props.wrap && (props.selected ?? 0) === 0,
+  );
   const [wrapUnlocked, setWrapUnlocked] = s.createSignal(!initiallyLocked, {
     ownedWrite: true,
   });
@@ -722,27 +722,35 @@ function createVirtual<T>(
 }
 
 export function VirtualRow<T>(props: VirtualProps<T>) {
-  return createVirtual(lngp.Row, props, {
-    onLeft: lngp.chainFunctions(
-      props.onLeft,
-      lngp.handleNavigation('left'),
-    ) as lng.KeyHandler,
-    onRight: lngp.chainFunctions(
-      props.onRight,
-      lngp.handleNavigation('right'),
-    ) as lng.KeyHandler,
-  });
+  return createVirtual(
+    lngp.Row,
+    props,
+    s.untrack(() => ({
+      onLeft: lngp.chainFunctions(
+        props.onLeft,
+        lngp.handleNavigation('left'),
+      ) as lng.KeyHandler,
+      onRight: lngp.chainFunctions(
+        props.onRight,
+        lngp.handleNavigation('right'),
+      ) as lng.KeyHandler,
+    })),
+  );
 }
 
 export function VirtualColumn<T>(props: VirtualProps<T>) {
-  return createVirtual(lngp.Column, props, {
-    onUp: lngp.chainFunctions(
-      props.onUp,
-      lngp.handleNavigation('up'),
-    ) as lng.KeyHandler,
-    onDown: lngp.chainFunctions(
-      props.onDown,
-      lngp.handleNavigation('down'),
-    ) as lng.KeyHandler,
-  });
+  return createVirtual(
+    lngp.Column,
+    props,
+    s.untrack(() => ({
+      onUp: lngp.chainFunctions(
+        props.onUp,
+        lngp.handleNavigation('up'),
+      ) as lng.KeyHandler,
+      onDown: lngp.chainFunctions(
+        props.onDown,
+        lngp.handleNavigation('down'),
+      ) as lng.KeyHandler,
+    })),
+  );
 }

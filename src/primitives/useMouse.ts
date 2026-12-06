@@ -414,7 +414,9 @@ export function useMouse<TApp extends ElementNode = ElementNode>(
   throttleBy: number = 100,
   options?: UseMouseOptions,
 ): void {
-  const pos = useMousePosition();
+  // @solid-primitives/mouse 4 types this through a singleton-root helper
+  // that erases it to `unknown`; the value is the position it always was.
+  const pos = useMousePosition() as { x: number; y: number };
   const scheduled = createScheduled((fn) => throttle(fn, throttleBy));
   let previousElement: ElementNode | null = null;
   const pressedElementRef: { current: ElementNode | null } = { current: null };

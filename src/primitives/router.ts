@@ -1,4 +1,4 @@
-import { getOwner, runWithOwner, createMemo } from 'solid-js';
+import { getOwner, runWithOwner, createMemo, untrack } from 'solid-js';
 import {
   createRouter,
   hashHistory,
@@ -90,7 +90,8 @@ export function createHashRouter<
     utils.paramsWrapper = (getParams: () => Params, branches: () => Branch[]) =>
       createMemoWithoutProxy(
         getParams as () => Record<string, unknown>,
-        collectDynamicParams(branches()),
+        // The key set is read once: without Proxy it cannot be found later.
+        collectDynamicParams(untrack(branches)),
       ) as Params;
     history.utils = utils;
   }
@@ -110,8 +111,12 @@ export function createHashRouter<
   // places its routes (utils/keepAliveOwner.ts): the layout's `children` is
   // read there, so that is where the owner is made.
   const Router = function (props: RouterProps) {
+    // Read once, as the router reads its own `children`.
+    const root = untrack(() => props.children);
     return router({
-      url: props.url,
+      get url() {
+        return props.url;
+      },
       children(section: RouteSectionProps) {
         const placed = Object.create(section, {
           children: {
@@ -123,7 +128,7 @@ export function createHashRouter<
             configurable: true,
           },
         }) as RouteSectionProps;
-        return props.children ? props.children(placed) : placed.children;
+        return root ? root(placed) : placed.children;
       },
     });
   } as RouterInstance<R>;
@@ -167,7 +172,7 @@ export function createMemoWithoutProxy<
     return map.get(property)!();
   };
 
-  const keys = allKeys ? allKeys : (Object.keys(fn()) as (keyof T)[]);
+  const keys = allKeys ? allKeys : (Object.keys(untrack(fn)) as (keyof T)[]);
 
   keys.forEach((key) => {
     Object.defineProperty(target, key, {

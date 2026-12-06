@@ -4,7 +4,7 @@ import {
   type NodeProps,
   type NodeStyles,
 } from '@solidtv/solid';
-import { getOwner, runWithOwner, type Accessor } from 'solid-js';
+import { getOwner, runWithOwner, untrack, type Accessor } from 'solid-js';
 import { chainFunctions } from '@solidtv/solid/primitives';
 
 export const BorderBoxStyle: NodeStyles = {
@@ -17,7 +17,9 @@ export const BorderBoxStyle: NodeStyles = {
 
 type BorderProps = NodeProps & { borderSpace?: number };
 const borderComponent = (props: BorderProps) => {
-  const space = props.borderSpace ?? (BorderBoxStyle.borderSpace as number);
+  const space = untrack(
+    () => props.borderSpace ?? (BorderBoxStyle.borderSpace as number),
+  );
   return (
     <view
       skipFocus

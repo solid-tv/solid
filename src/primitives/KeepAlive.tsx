@@ -87,21 +87,28 @@ function wrapChildren(
   props: s.ParentProps<KeepAliveProps>,
   setIsAlive?: (v: boolean) => void,
 ) {
+  // Read once: untrack marks that as deliberate (Solid 2.0 warns in dev
+  // about a reactive prop read directly in a component).
+  const given = s.untrack(() => ({
+    onRemove: props.onRemove,
+    onRender: props.onRender,
+    transition: props.transition,
+  }));
   const onRemove = chainFunctions(
-    props.onRemove ||
+    given.onRemove ||
       ((elm: ElementNode) => {
         elm.alpha = 0;
       }),
     () => setIsAlive?.(false),
   );
   const onRender = chainFunctions(
-    props.onRender ||
+    given.onRender ||
       ((elm: ElementNode) => {
         elm.alpha = 1;
       }),
     () => setIsAlive?.(true),
   );
-  const transition = props.transition || { alpha: true };
+  const transition = given.transition || { alpha: true };
 
   return (
     <view
@@ -120,16 +127,17 @@ const createKeepAliveComponent = (
   storeFn: (element: KeepAliveElement) => KeepAliveElement | undefined,
 ) => {
   return (props: s.ParentProps<KeepAliveProps>) => {
-    let existing = map.get(props.id);
+    const id = s.untrack(() => props.id);
+    let existing = map.get(id);
     const existingChild = existing?.children as ElementNode | undefined;
 
     if (
       existing &&
-      (props.shouldDispose?.(props.id) || existingChild?.destroyed)
+      (s.untrack(() => props.shouldDispose?.(id)) || existingChild?.destroyed)
     ) {
       existingChild?.destroy();
       existing.dispose?.();
-      map.delete(props.id);
+      map.delete(id);
       existing = undefined;
     }
 
@@ -141,7 +149,7 @@ const createKeepAliveComponent = (
             : s.createSignal(true);
         const children = wrapChildren(props, setIsAlive);
         storeFn({
-          id: props.id,
+          id,
           owner: s.getOwner(),
           children,
           dispose,
@@ -237,7 +245,8 @@ export const KeepAliveRoute = (props: KeepAliveRouteProps): RouteDefinition => {
   const onRemove = chainFunctions(props.onRemove, (elm: ElementNode) => {
     const existing = keepAliveRouteElements.get(key);
     if (existing) {
-      existing.savedFocusedElement = activeElement();
+      // untrack: this can run inside an effect callback (a node's removal).
+      existing.savedFocusedElement = s.untrack(activeElement);
     }
     elm.alpha = 0;
   });

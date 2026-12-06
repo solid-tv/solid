@@ -17,7 +17,7 @@ export function Visible<T>(props: {
 }): JSXElement {
   let child: ChildrenReturn | undefined;
   let disposer: VoidFunction | undefined;
-  const keyed = props.keyed;
+  const keyed = untrack(() => props.keyed);
   const condition = createMemo<T | undefined | null | boolean>(
     () => props.when,
     DEV
