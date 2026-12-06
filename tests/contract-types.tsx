@@ -127,6 +127,18 @@ export function keyMapAugmentation() {
   return [keyMap, missing, nullMenu, viaPrimitives, nullViaPrimitives];
 }
 
+// --- Props: colour strings -------------------------------------------------
+//
+// hexColorTransform turns '#rrggbbaa' literals into numbers at build time, so
+// a colour in a shader prop object takes a string, as `border` does.
+export function dashedBorderColorString() {
+  const ok = <view dashedBorder={{ color: '#ffffff33', dash: 10 }} />;
+  const style: NodeStyles = { dashedBorder: { color: '#ffffff33' } };
+  // @ts-expect-error -- dash is a number
+  const bad = <view dashedBorder={{ dash: '10' }} />;
+  return [ok, style, bad];
+}
+
 // --- Exports: type-only names ----------------------------------------------
 //
 // Every type-only export of each entry point today. Importing a name that is
@@ -191,6 +203,8 @@ export type {
   SdfFontType,
   ShaderBorderPrefixedProps,
   ShaderBorderProps,
+  ShaderDashedBorder,
+  ShaderDashedBorderProps,
   ShaderHolePunch,
   ShaderHolePunchProps,
   ShaderLinearGradient,
@@ -239,6 +253,7 @@ export type {
   ColorTextureProps,
   CoreNodeRenderState,
   CoreSettings,
+  DashedBorderProps,
   Dimensions,
   EdgeFadeProps,
   EventEmitter,
