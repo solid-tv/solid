@@ -1,5 +1,5 @@
 import { configDefaults, defineConfig } from 'vitest/config';
-import solidPlugin from 'vite-plugin-solid';
+import solidPlugin from '@solidjs/vite-plugin';
 
 export default defineConfig(() => ({
   define: {
@@ -8,7 +8,7 @@ export default defineConfig(() => ({
   },
   plugins: [
     solidPlugin({
-      hot: false,
+      refresh: false,
       solid: {
         moduleName: '@solidtv/solid',
         generate: 'universal',
@@ -29,6 +29,15 @@ export default defineConfig(() => ({
     isolate: false,
     passWithNoTests: true,
     environment: 'jsdom',
+    server: {
+      deps: {
+        // Every Solid package goes through Vite, so they share one module
+        // graph and one set of resolve conditions (the browser development
+        // builds), and vi.resetModules() re-evaluates all of them together:
+        // tests/mergeProps.test.ts loads them again with Proxy stubbed away.
+        inline: [/solid-js/, /@solidjs[\\/+]/, /@solid-primitives[\\/+]/],
+      },
+    },
   },
   resolve: {
     conditions: ['@solidtv/source', 'browser', 'development'],

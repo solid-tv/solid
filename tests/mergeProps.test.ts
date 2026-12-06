@@ -47,4 +47,22 @@ v.describe('mergeProps (Proxy-free safe)', () => {
       v.expect(merged.buffer).toBe(5); // spread getter preserved
     },
   );
+
+  // The compiled form of `<view {...props} />`: the spread must go through
+  // SolidTV's mergeProps and keep each prop's getter, so a reactive prop
+  // still follows its signal on an engine without Proxy.
+  v.test('a reactive spread reaches the node without Proxy', async () => {
+    v.vi.stubGlobal('Proxy', undefined);
+    v.vi.resetModules();
+    const { mountSpread } = await import('./fixtures/spreadView.js');
+    const { node, value, setValue, flush, dispose } = mountSpread();
+
+    v.expect(node.x).toBe(1);
+    v.expect(node.y).toBe(value());
+
+    setValue(7);
+    flush();
+    v.expect(node.y).toBe(7);
+    dispose();
+  });
 });

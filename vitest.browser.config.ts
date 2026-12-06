@@ -1,6 +1,6 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
-import solid from 'vite-plugin-solid';
+import solid from '@solidjs/vite-plugin';
 
 export default defineConfig(() => ({
   define: {
@@ -9,7 +9,7 @@ export default defineConfig(() => ({
   },
   plugins: [
     solid({
-      hot: false,
+      refresh: false,
       solid: {
         moduleName: '@solidtv/solid',
         generate: 'universal',

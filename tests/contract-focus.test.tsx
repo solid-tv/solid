@@ -4,7 +4,7 @@
 // onFocus / onBlur / onFocusChanged fire. Behavioural only: handler call
 // order, return values and public props/state, never underscore fields.
 import * as v from 'vitest';
-import { createEffect, createRoot, createSignal, on } from 'solid-js';
+import { createEffect, createRoot, createSignal } from 'solid-js';
 import {
   Config,
   type ElementNode,
@@ -15,6 +15,8 @@ import {
 import { activeElement, focusPath, Row } from '@solidtv/solid/primitives';
 import { flush, mount, recorder } from './contract-focus-helpers.js';
 import { renderer } from './setup.js';
+// Solid 1.x's createEffect(on(deps, fn, { defer })), which 2.0 removed.
+import { createEffectOn } from '../src/primitives/utils/createEffectOn.js';
 
 // useFocusManager rebinds Config.setActiveElement on every mount; put back
 // whatever the worker had before this file ran.
@@ -262,10 +264,10 @@ v.describe('contract: onFocus / onBlur / onFocusChanged order', () => {
       const log: string[] = [];
       const n = {} as Record<'A' | 'B', ElementNode>;
       const { dispose } = await mount(() => {
-        createEffect(
-          on([a, b], ([x, y]) => log.push(`effect ${x},${y}`), {
-            defer: true,
-          }),
+        createEffectOn(
+          [a, b],
+          ([x, y]: number[]) => log.push(`effect ${x},${y}`),
+          { defer: true },
         );
         return (
           <view id="P">
@@ -421,10 +423,12 @@ v.describe('contract: activeElement', () => {
       const viaOn: unknown[] = [];
       const viaEffect: unknown[] = [];
       const disposeRoot = createRoot((d) => {
-        createEffect(
-          on(activeElement, (elm) => viaOn.push(elm), { defer: true }),
-        );
-        createEffect(() => viaEffect.push(activeElement()));
+        createEffectOn(activeElement, (elm) => viaOn.push(elm), {
+          defer: true,
+        });
+        createEffect(activeElement, (elm) => {
+          viaEffect.push(elm);
+        });
         return d;
       });
       await flush();
@@ -491,7 +495,7 @@ v.describe('contract: focusPath', () => {
     const { n, dispose } = await mountTree();
     const leaves: unknown[] = [];
     const disposeRoot = createRoot((d) => {
-      createEffect(on(focusPath, (fp) => leaves.push(fp[0]), { defer: true }));
+      createEffectOn(focusPath, (fp) => leaves.push(fp[0]), { defer: true });
       return d;
     });
     await focus(n.B);
@@ -528,6 +532,31 @@ v.describe('contract: setFocus()', () => {
       v.expect(activeElement()).toBe(n.C);
       v.expect(log.order()).not.toContain('B.onFocus');
       v.expect(log.order()).toContain('C.onFocus');
+      dispose();
+    },
+  );
+
+  // Solid 2.0 defers signal writes to a flush. On a TV a key press can land
+  // right after a focus change, so the focus path and activeElement() must be
+  // readable in the same tick as the focus change that wrote them.
+  // setFocus() itself waits for the post-mutation pass (the test above), so
+  // this applies the change the way that pass does.
+  v.test(
+    'a key press right after a focus change reaches the new focus path',
+    async () => {
+      let entered = 0;
+      let second!: ElementNode;
+      const { target, dispose } = await mount(() => (
+        <view>
+          <view autofocus />
+          <view ref={second} onEnter={() => ((entered += 1), true)} />
+        </view>
+      ));
+      setActiveElementCore(second);
+      v.expect(activeElement()).toBe(second);
+      v.expect(focusPath()[0]).toBe(second);
+      target.down('Enter');
+      v.expect(entered).toBe(1);
       dispose();
     },
   );

@@ -31,7 +31,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Alias, type Plugin } from 'vite';
-import solidPlugin from 'vite-plugin-solid';
+import solidPlugin from '@solidjs/vite-plugin';
 import hexColorTransform from '@lightningtv/vite-hex-transform';
 import { ARMS } from './prepare-arms.mjs';
 
@@ -168,7 +168,7 @@ export default defineConfig({
     // '#rrggbbaa' literals become numbers at build time, as in solid-demo-app.
     hexColorTransform({ include: [resolve(here, 'src/**/*.{ts,tsx}')] }),
     solidPlugin({
-      hot: false,
+      refresh: false,
       solid: {
         moduleName: '@solidtv/solid',
         generate: 'universal',

@@ -109,6 +109,7 @@ v.describe(
         v.expect((txt.item as { href: string }).href).toBe('/text');
 
         setItem({ href: '/b' });
+        s.flush();
         v.expect((tile.item as { href: string }).href).toBe('/b');
 
         keys.press('Enter', 13);
@@ -430,6 +431,7 @@ v.describe('Nodes: .rendered', () => {
 
       // Today `rendered` is not reset when the node is removed and destroyed.
       setShow(false);
+      s.flush();
       await settle();
       v.expect(parent.rendered).toBe(true);
       dispose();
@@ -455,6 +457,7 @@ v.describe('Nodes: destroy()', () => {
       const destroySpy = v.vi.spyOn(dom(el), 'destroy');
 
       setShow(false);
+      s.flush();
       // Out of the element tree at once; destroyed in the post-mutation pass.
       v.expect(parent.children).not.toContain(el);
       v.expect(onDestroy).not.toHaveBeenCalled();
@@ -488,6 +491,7 @@ v.describe('Nodes: destroy()', () => {
       ));
 
       setShow(false);
+      s.flush();
       await settle();
       v.expect(destroyed).toEqual(['top']);
       dispose();
@@ -599,6 +603,7 @@ v.describe('Nodes: onCreate and onDestroy returning a promise', () => {
       const destroySpy = v.vi.spyOn(dom(el), 'destroy');
 
       setShow(false);
+      s.flush();
       await settle();
       v.expect(onDestroy).toHaveBeenCalledTimes(1);
       v.expect(destroySpy).not.toHaveBeenCalled();
@@ -634,6 +639,7 @@ v.describe('Nodes: onCreate and onDestroy returning a promise', () => {
       });
 
       setShow(false);
+      s.flush();
       await v.vi.waitFor(
         () => v.expect(atDestroy).toBeDefined(),
         ANIMATION_WAIT,
@@ -738,6 +744,7 @@ v.describe('Nodes: onAnimation={{ animating, stopped }}', () => {
       v.expect(animating).not.toHaveBeenCalled();
 
       setX(100);
+      s.flush();
       v.expect(animating).toHaveBeenCalledTimes(1);
       v.expect(animating.mock.contexts[0]).toBe(el);
       v.expect(animating.mock.calls[0]).toEqual(['x', 100]);
@@ -795,11 +802,13 @@ v.describe('Nodes: insertChild ordering with a before anchor', () => {
     v.expect(xs(parent)).toEqual([0, 10]);
 
     setShow(true);
+    s.flush();
     await settle();
     v.expect(ids(parent)).toEqual(['first', 'middle', 'last']);
     v.expect(xs(parent)).toEqual([0, 10, 20]);
 
     setShow(false);
+    s.flush();
     await settle();
     v.expect(ids(parent)).toEqual(['first', '#text', 'last']);
     v.expect(xs(parent)).toEqual([0, 10]);
@@ -832,11 +841,13 @@ v.describe('Nodes: insertChild ordering with a before anchor', () => {
       const c = parent.getChildById('c')!;
 
       setItems(['a', 'b', 'c']);
+      s.flush();
       await settle();
       v.expect(ids(parent)).toEqual(['head', 'a', 'b', 'c', 'tail']);
       v.expect(xs(parent)).toEqual([0, 10, 20, 30, 40]);
 
       setItems(['c', 'b', 'a']);
+      s.flush();
       await settle();
       v.expect(ids(parent)).toEqual(['head', 'c', 'b', 'a', 'tail']);
       v.expect(xs(parent)).toEqual([0, 10, 20, 30, 40]);
@@ -846,6 +857,7 @@ v.describe('Nodes: insertChild ordering with a before anchor', () => {
       v.expect(destroyed).toEqual([]);
 
       setItems(['b']);
+      s.flush();
       await settle();
       v.expect(ids(parent)).toEqual(['head', 'b', 'tail']);
       v.expect(xs(parent)).toEqual([0, 10, 20]);

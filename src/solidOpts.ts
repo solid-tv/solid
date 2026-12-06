@@ -9,8 +9,20 @@ import {
 import type { SolidNode, SolidRendererOptions } from './types.js';
 
 export default {
-  createElement(name: string): ElementNode {
-    return new ElementNode(name);
+  createElement(
+    name: string,
+    staticProps?: Record<string, unknown>,
+  ): ElementNode {
+    const node = new ElementNode(name);
+    if (staticProps !== undefined) {
+      // Solid 2.0 hands every compile-time-constant prop here as one object
+      // instead of a setProp call each. Each goes through the node's own
+      // setter, as setProperty does, in the order the JSX wrote them.
+      for (const key in staticProps) {
+        node[key] = staticProps[key];
+      }
+    }
+    return node;
   },
   createTextNode(text: string): TextNode {
     // A text node is just a string - not the <text> node
@@ -28,7 +40,7 @@ export default {
   setProperty(node: ElementNode, name: string, value: any): void {
     node[name] = value;
   },
-  insertNode(parent: ElementNode, node: SolidNode, anchor: SolidNode): void {
+  insertNode(parent: ElementNode, node: SolidNode, anchor?: SolidNode): void {
     log('INSERT: ', parent, node, anchor);
 
     const prevParent = node.parent;

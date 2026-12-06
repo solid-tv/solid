@@ -1,4 +1,4 @@
-import { createRenderer as solidCreateRenderer } from 'solid-js/universal';
+import { createRenderer as solidCreateRenderer } from '@solidjs/universal';
 import {
   Config,
   type NodeProps,
@@ -9,11 +9,11 @@ import {
 } from './core/index.js';
 import nodeOpts from './solidOpts.js';
 import {
-  splitProps,
+  omit,
   createMemo,
   createRenderEffect,
   untrack,
-  type JSXElement,
+  type Element as JSXElement,
   createRoot,
   type Component,
 } from 'solid-js';
@@ -26,7 +26,7 @@ let renderer;
 export const rootNode = nodeOpts.createElement('App');
 
 const render = function (code: () => JSXElement) {
-  // @ts-expect-error - code is jsx element and not SolidElement yet
+  // @ts-expect-error - code returns a JSX Element, not a SolidNode yet
   return solidRenderer.render(code, rootNode);
 };
 
@@ -61,7 +61,8 @@ export const {
   insert,
   spread,
   setProp,
-  use,
+  applyRef,
+  ref,
 } = solidRenderer;
 
 // Re-export a Proxy-free-safe mergeProps in place of the renderer's own so the
@@ -74,12 +75,15 @@ const taskQueue: Task[] = [];
 let tasksEnabled = false;
 
 createRoot(() => {
-  createRenderEffect(() => {
-    // should change whenever a keypress occurs, so we disable the task queue
-    // until the renderer is idle again.
-    activeElement();
-    tasksEnabled = false;
-  });
+  // should change whenever a keypress occurs, so we disable the task queue
+  // until the renderer is idle again. Solid 2.0 splits this into a tracked
+  // compute and an untracked effect.
+  createRenderEffect(
+    () => activeElement(),
+    () => {
+      tasksEnabled = false;
+    },
+  );
 });
 
 export function setTasksEnabled(enabled: boolean): void {
@@ -124,15 +128,15 @@ function processTasks(): void {
 export function Dynamic<T extends Record<string, any>>(
   props: T & { component?: Component<T> | undefined | null },
 ): JSXElement {
-  const [p, others] = splitProps(props, ['component']);
+  const others = omit(props, 'component');
 
-  const cached = createMemo(() => p.component);
+  const cached = createMemo(() => props.component);
 
   return createMemo(() => {
     const component = cached();
     switch (typeof component) {
       case 'function':
-        return untrack(() => component(others));
+        return untrack(() => component(others as T));
 
       case 'string': {
         const el = createElement(component);
