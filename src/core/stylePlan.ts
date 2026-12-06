@@ -84,6 +84,7 @@ export function compileBlock(block: Record<string, unknown>): BlockPlan {
   const values: unknown[] = [];
   const getters: boolean[] = [];
   const index = Object.create(null) as Record<string, number | undefined>;
+  let cacheable = true;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i]!;
     // A getter is not read here: each apply reads it, as before 1.7.
@@ -91,6 +92,9 @@ export function compileBlock(block: Record<string, unknown>): BlockPlan {
     const value = getter ? undefined : block[key];
     values.push(value);
     getters.push(getter);
+    if (getter) {
+      cacheable = false;
+    }
     index[key] = i;
     if (SHADER_PREFIXES[key] !== undefined && isObject(value)) {
       // Pre-parse into shader keys, so the first apply finds it cached.
@@ -98,7 +102,12 @@ export function compileBlock(block: Record<string, unknown>): BlockPlan {
     }
   }
   plan = { keys, values, getters, index, block };
-  blockPlans.set(block, plan);
+  // A block with a getter (every key of a Solid store) can gain or lose keys
+  // with the same identity: it is compiled on every call, as compileStyle
+  // does for a getter `$state` key.
+  if (cacheable) {
+    blockPlans.set(block, plan);
+  }
   return plan;
 }
 
