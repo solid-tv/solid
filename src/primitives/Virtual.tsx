@@ -466,16 +466,28 @@ function createVirtual<T>(
     if (layoutPending) view.updateLayout();
     const childSize = computeSize(slice.selected);
 
+    // Not only a running one: a started animation is `scheduled` until its
+    // first frame. Left alive by a press within that frame, it outlasted
+    // the newer, shorter one and left the row at its own target (#53).
     if (
       cachedAnimationController &&
-      cachedAnimationController.state === 'running'
+      cachedAnimationController.state !== 'stopped'
     ) {
       cachedAnimationController.stop();
     }
 
+    // Where the row goes: one slot per shift from where it was or, with
+    // scroll="always" and an offset, where the focused item is at `offset`,
+    // as in Row.
+    const offset = scrollType() === 'always' ? props.offset : undefined;
+    const next =
+      offset === undefined
+        ? shiftPrevChildPos - active[axis] + childSize * slice.shiftBy
+        : offset - active[axis];
+
     if (lng.Config.animationsEnabled) {
       view.lng[axis] = shiftPrevChildPos - active[axis];
-      targetPosition = view.lng[axis] + childSize * slice.shiftBy;
+      targetPosition = next;
       const settings = view.animationSettings;
       if (settings !== shiftSettingsFrom) {
         shiftSettings = {};
@@ -500,9 +512,8 @@ function createVirtual<T>(
         .animate(shiftProps, shiftSettings)
         .start();
     } else {
-      view.lng[axis] =
-        shiftPrevChildPos - active[axis] + childSize * slice.shiftBy;
-      targetPosition = view.lng[axis];
+      view.lng[axis] = next;
+      targetPosition = next;
     }
   }
 
@@ -591,7 +602,10 @@ function createVirtual<T>(
       // the current position moved an already scrolled row a second slot.
       let position: number = originalPosition;
       if (shiftBy !== 0) position -= computeSize(slice.selected);
-      if (cachedAnimationController?.state === 'running') {
+      if (
+        cachedAnimationController &&
+        cachedAnimationController.state !== 'stopped'
+      ) {
         cachedAnimationController.stop();
       }
       viewRef.lng[axis] = position;
