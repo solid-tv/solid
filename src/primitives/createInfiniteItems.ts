@@ -1,9 +1,8 @@
 import {
   type Accessor,
-  batch,
   type Setter,
-  createComputed,
-  createResource,
+  createEffect,
+  createMemo,
   createSignal,
 } from 'solid-js';
 
@@ -42,15 +41,15 @@ export function createInfiniteItems<T>(
   const [page, setPage] = createSignal(0);
   const [end, setEnd] = createSignal(false);
 
-  const [contents] = createResource(page, fetcher);
+  // An async memo in place of createResource. The effect below waits for
+  // each page and runs once with it; a page being fetched does not put a
+  // <Loading> boundary above on its fallback, as a 1.x resource did not.
+  const contents = createMemo(() => fetcher(page()));
 
-  createComputed(() => {
-    const content = contents();
+  createEffect(contents, (content) => {
     if (!content) return;
-    batch(() => {
-      if (content.length === 0) setEnd(true);
-      setItems((p) => [...p, ...content]);
-    });
+    if (content.length === 0) setEnd(true);
+    setItems((p) => [...p, ...content]);
   });
 
   return [

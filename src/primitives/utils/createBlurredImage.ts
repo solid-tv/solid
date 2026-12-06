@@ -1,4 +1,4 @@
-import { type Accessor, type Resource, createResource } from 'solid-js';
+import { type Accessor, createEffect, createSignal } from 'solid-js';
 
 /**
  * Represents a valid image source that can be used for blurring
@@ -57,10 +57,15 @@ interface ImageDimensions {
 }
 
 /**
- * Type for the resource return value from createBlurredImage
+ * Type for the value returned by createBlurredImage.
+ *
+ * Solid 2.0 has no `Resource<T>`, so this is a plain `Accessor`. A read is
+ * `undefined` until the first blur resolves and the previous value while a
+ * new source is being blurred, as the resource's was; the `.loading`,
+ * `.error` and `.state` properties a `Resource` carried are gone.
  */
-type BlurredImageResource<T extends NullableImageSource> = Resource<
-  T extends null | undefined ? null : string
+type BlurredImageResource<T extends NullableImageSource> = Accessor<
+  (T extends null | undefined ? null : string) | undefined
 >;
 
 /**
@@ -373,12 +378,30 @@ export function createBlurredImage<TSource extends NullableImageSource>(
     return typeof url === 'string' ? url : url.toString();
   };
 
-  const [blurredImage] = createResource(
-    imageUrlString,
-    async (url: string): Promise<string> => {
-      return await applyGaussianBlur(url, options);
-    },
-  );
+  // A signal written when each blur is done, in place of createResource. An
+  // async memo would do the fetching too, but a read of one waits under the
+  // nearest <Loading> (and holds the whole render with none): this read
+  // never waits. A null or undefined source is not blurred.
+  const [blurredImage, setBlurredImage] = createSignal<
+    string | null | undefined
+  >(undefined);
+
+  createEffect(imageUrlString, (url) => {
+    if (url === null || url === undefined) {
+      setBlurredImage(null);
+      return;
+    }
+    // A blur that ends after the source has changed is dropped.
+    let current = true;
+    applyGaussianBlur(url, options).then((blurred) => {
+      if (current) {
+        setBlurredImage(blurred);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  });
 
   return blurredImage as BlurredImageResource<TSource>;
 }

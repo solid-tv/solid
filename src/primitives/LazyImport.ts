@@ -1,11 +1,8 @@
 import {
-  createSignal,
-  createResource,
   createMemo,
   untrack,
   type Component,
-  type JSX,
-  sharedConfig,
+  type Element as JSXElement,
 } from 'solid-js';
 
 // Native ESM's failure message, and ONLY native ESM's. It names exactly one
@@ -97,7 +94,9 @@ const getNativeImport = (): ((url: string) => Promise<unknown>) | null => {
 export function lazy<T extends Component<any>>(
   fn: () => Promise<{ default: T }>,
 ): T & { preload: () => Promise<{ default: T }> } {
-  let comp: () => T | undefined;
+  // The loaded module, not its component: Solid 2.0 calls a function that an
+  // async memo resolves to, as it does a function given to a setter.
+  let comp: (() => { default: T } | undefined) | undefined;
   let p: Promise<{ default: T }> | undefined;
 
   // Retry the import up to 3 times before giving up, with a backoff of 500ms, 2s,
@@ -172,41 +171,19 @@ export function lazy<T extends Component<any>>(
     return attemptLoad(0);
   };
 
+  // Solid 2.0 has no createResource: an async memo takes its place, and a
+  // read of it waits under the nearest <Loading> until the chunk is in. The
+  // hydration branch of Solid's own lazy() is gone with `sharedConfig`:
+  // SolidTV never hydrates.
   const wrap: T & { preload?: () => void } = ((props: any) => {
-    const ctx = sharedConfig.context;
-    if (ctx) {
-      const [s, set] = createSignal<T>();
-      sharedConfig.count || (sharedConfig.count = 0);
-      sharedConfig.count++;
-      (p || (p = load()))
-        .then((mod) => {
-          !sharedConfig.done && (sharedConfig.context = ctx);
-          sharedConfig.count!--;
-          set(() => mod.default);
-          sharedConfig.context = undefined;
-        })
-        .catch(() => {});
-      comp = s;
-    } else if (!comp) {
-      const [s] = createResource<T>(() =>
-        (p || (p = load())).then((mod) => mod.default),
-      );
-      comp = s;
+    if (!comp) {
+      comp = createMemo(() => p || (p = load()));
     }
-    let Comp: T | undefined;
+    const loaded = comp;
     return createMemo(() => {
-      Comp = comp();
-      return Comp
-        ? untrack(() => {
-            if (!ctx || sharedConfig.done) return Comp!(props);
-            const c = sharedConfig.context;
-            sharedConfig.context = ctx;
-            const r = Comp!(props);
-            sharedConfig.context = c;
-            return r;
-          })
-        : null;
-    }) as unknown as JSX.Element;
+      const mod = loaded();
+      return mod ? untrack(() => mod.default(props)) : null;
+    }) as unknown as JSXElement;
   }) as T;
   // The `.then` here is a fire-and-forget side effect (it caches the resolved
   // component); `p` is what the caller gets back. Without the `.catch` that
@@ -216,7 +193,6 @@ export function lazy<T extends Component<any>>(
   // as an uncaught exception. Mirrors the `.catch(() => {})` on the hydration
   // path above; the real failure still reaches the caller through `p`.
   wrap.preload = () =>
-    p ||
-    ((p = load()).then((mod) => (comp = () => mod.default)).catch(() => {}), p);
+    p || ((p = load()).then((mod) => (comp = () => mod)).catch(() => {}), p);
   return wrap as T & { preload: () => Promise<{ default: T }> };
 }
