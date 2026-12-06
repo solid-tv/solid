@@ -638,7 +638,7 @@ describe('contract: text in a flex container (DOM renderer)', () => {
     expect(row.width).toBe(170);
     expect(row.height).toBe(50);
     expect(loaded).toEqual([
-      [t, t, { type: 'text', dimensions: { w: 50, h: 20 } }],
+      [t, t, { type: 'text', dimensions: { w: 50, h: 20 }, truncated: false }],
     ]);
     // The loaded handler queues the container, which render() already queued:
     // one flex pass, so onLayout fires once.

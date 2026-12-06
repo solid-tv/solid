@@ -1161,6 +1161,11 @@ function getElSize(node: DOMNode): Size {
 function updateDOMTextSize(node: DOMText, emitLoaded = true): void {
   let size: Size;
   let dimensionsChanged = false;
+  // Text the box (contain, maxLines) clips overflows the element. Read with
+  // the size below, before the writes, so it costs no second layout.
+  const div = node.div;
+  const truncated =
+    div.scrollHeight > div.clientHeight || div.scrollWidth > div.clientWidth;
   switch (node.contain) {
     case 'width':
       size = getElSize(node);
@@ -1191,7 +1196,8 @@ function updateDOMTextSize(node: DOMText, emitLoaded = true): void {
     (!node.loaded ||
       dimensionsChanged ||
       node.w !== node.loadedW ||
-      node.h !== node.loadedH)
+      node.h !== node.loadedH ||
+      truncated !== node.truncated)
   ) {
     const payload: lng.NodeTextLoadedPayload = {
       type: 'text',
@@ -1199,9 +1205,11 @@ function updateDOMTextSize(node: DOMText, emitLoaded = true): void {
         w: node.w,
         h: node.h,
       },
+      truncated,
     };
     node.loadedW = node.w;
     node.loadedH = node.h;
+    node.truncated = truncated;
     node.emit('loaded', payload);
     node.loaded = true;
   }
@@ -2027,6 +2035,8 @@ class DOMText extends DOMNode {
   /** The size `loaded` last told (updateDOMTextSize). */
   public loadedW = 0;
   public loadedH = 0;
+  /** Whether the text last told by `loaded` did not all fit (renderer v2's `TextNode.truncated`). */
+  public truncated = false;
   /** Its CSS font, for document.fonts.check; undefined once a font prop changes. */
   public font: string | undefined = undefined;
 
