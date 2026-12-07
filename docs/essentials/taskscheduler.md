@@ -71,7 +71,7 @@ clearTasks(); // Removes all scheduled tasks
 
 ## **Task Processing Behavior**
 
-Tasks are processed when `tasksEnabled` is `true`, one at a time: the queue runs **one task per `Config.taskDelay`** (50ms by default), however many are waiting and however often a task schedules another. A list of 100 items loaded one per task therefore takes about 5 seconds at the default; lower `Config.taskDelay` to load faster.
+Tasks are processed when `tasksEnabled` is `true`, one at a time: the queue runs **one task per `Config.taskDelay`** (16ms by default: one per frame), however many are waiting and however often a task schedules another. A list of 100 items loaded one per task therefore takes about 1.6 seconds at the default; raise `Config.taskDelay` to leave more room between tasks on a slow device.
 
 Additionally, `tasksEnabled` is automatically **disabled during keypresses** and re-enabled when the renderer is idle. This behavior ensures smooth UI updates without interference from background tasks.
 

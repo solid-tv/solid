@@ -75,6 +75,8 @@ const taskQueue: Task[] = [];
 let tasksEnabled = false;
 // The queue's one timer; undefined while none is armed.
 let taskTimer: ReturnType<typeof setTimeout> | undefined;
+/** `Config.taskDelay` when the app sets none: a task per frame, in ms. */
+const DEFAULT_TASK_DELAY = 16;
 
 createRoot(() => {
   // should change whenever a keypress occurs, so we disable the task queue
@@ -97,6 +99,11 @@ export function setTasksEnabled(enabled: boolean): void {
 
 export function clearTasks(): void {
   taskQueue.length = 0;
+  // Nothing is left for the timer to run.
+  if (taskTimer !== undefined) {
+    clearTimeout(taskTimer);
+    taskTimer = undefined;
+  }
 }
 
 export function scheduleTask(
@@ -116,7 +123,7 @@ export function scheduleTask(
 // reports `idle`.
 function processTasks(): void {
   if (taskTimer === undefined && tasksEnabled && taskQueue.length > 0) {
-    taskTimer = setTimeout(runTask, Config.taskDelay || 50);
+    taskTimer = setTimeout(runTask, Config.taskDelay || DEFAULT_TASK_DELAY);
   }
 }
 

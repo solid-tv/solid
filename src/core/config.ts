@@ -98,6 +98,7 @@ export interface Config {
    * also stop the default action of every handled key.
    */
   preventDefaultOnHandledKeys: boolean;
+  /** Ms between two tasks of the task queue (scheduleTask). Default: 16. */
   taskDelay?: number;
   convertToShader: (_node: ElementNode, v: StyleEffects) => IRendererShader;
   stateOrder?: DollarString[];

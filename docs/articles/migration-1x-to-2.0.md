@@ -373,7 +373,8 @@ Beyond Solid itself:
   used to start a timer for every call, so tasks ran in bursts, and one whose
   timer was already running ran even after a key press paused the queue. A
   `LazyRow` or `LazyColumn` with `eagerLoad` now mounts one item per
-  `taskDelay` (50ms by default); lower `Config.taskDelay` if that is too slow.
+  `taskDelay`. The default is 16ms, one task per frame, where it was 50ms;
+  raise `Config.taskDelay` if that is too much for a slow device.
   The DOM renderer now reports `idle` as the WebGL renderer does, so the
   queue, and `eagerLoad` with it, runs on a DOM build too: before, it never
   started there.

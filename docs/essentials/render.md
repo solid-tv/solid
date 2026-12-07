@@ -154,7 +154,7 @@ Besides `rendererOptions`, the `Config` object exposes several properties specif
   Maps font-weight names to specific font files or numeric values (e.g., `{ thin: 100, bold: 700 }`).
 - **taskDelay**: `number`
   Delay interval in milliseconds for the Task Scheduler.
-  - _Default_: `50`
+  - _Default_: `16`
 - **focusStateKey**: `string`
   The property key used to identify the focused state styling.
   - _Default_: `'$focus'`

@@ -47,6 +47,20 @@ describe('scheduleTask', () => {
     expect(ran).toEqual(['a', 'b', 'c']);
   });
 
+  // One task per frame, unless the app sets its own.
+  it('runs a task every 16ms when Config.taskDelay is not set', () => {
+    Config.taskDelay = undefined;
+    scheduleTask(task('a'));
+    scheduleTask(task('b'));
+
+    vi.advanceTimersByTime(15);
+    expect(ran).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(ran).toEqual(['a']);
+    vi.advanceTimersByTime(16);
+    expect(ran).toEqual(['a', 'b']);
+  });
+
   it('a task that schedules itself again runs once per taskDelay', () => {
     let runs = 0;
     const again = () => {
@@ -95,5 +109,18 @@ describe('scheduleTask', () => {
 
     vi.advanceTimersByTime(500);
     expect(ran).toEqual([]);
+  });
+
+  it('a task scheduled after clearTasks waits a whole taskDelay', () => {
+    scheduleTask(task('a'));
+    vi.advanceTimersByTime(40);
+    clearTasks();
+    scheduleTask(task('b'));
+
+    // Not the 10ms left of the delay the cleared task had started.
+    vi.advanceTimersByTime(49);
+    expect(ran).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(ran).toEqual(['b']);
   });
 });
