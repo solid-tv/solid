@@ -6,33 +6,48 @@ When enabled, the DOM Renderer outputs standard HTML DOM elements instead of dra
 
 ## Enabling the DOM Renderer
 
-Switching to the DOM Renderer is a two-step process:
+The renderer is chosen when the app is built, not while it runs. A build contains one of the two: the WebGL renderer by default, or the DOM renderer when your bundler resolves the `@solidtv/dom` condition. Nothing is set in application code.
 
-### 1. Vite Configuration (Bundling)
-
-First, you need to use a Vite flag to bundle the DOM Renderer code into your application. You do this by defining the global variable in your `vite.config.ts` so that it gets compiled correctly.
+### Vite
 
 ```ts
-import { defineConfig } from 'vite';
+import { defineConfig, defaultClientConditions } from 'vite';
 
 export default defineConfig({
-  define: {
-    SOLIDTV_DOM_RENDERING: true,
+  resolve: {
+    // `conditions` replaces Vite's own list, so keep the defaults in it.
+    conditions: ['@solidtv/dom', ...defaultClientConditions],
   },
   // ... other config options
 });
 ```
 
-### 2. Runtime Configuration (Activation)
+`defaultClientConditions` is exported by Vite 6 and later. On Vite 5, `conditions: ['@solidtv/dom']` is enough: there it adds to the defaults.
 
-Once the bundle is configured, you must turn on the DOM Renderer in your application's `Config` settings. This allows you to toggle it on and off dynamically within the application code.
+A Vitest suite that runs on the DOM renderer (in jsdom, for example) sets the same condition in its config.
 
-```ts
-import { Config } from '@solidtv/solid';
+### webpack
 
-Config.domRendererEnabled = true;
-
-// Initialize your app...
+```js
+module.exports = {
+  resolve: {
+    conditionNames: ['@solidtv/dom', '...'],
+  },
+};
 ```
 
-By completing both setup steps, your application will output an HTML DOM structure instead of utilizing the WebGL canvas.
+### What a build contains
+
+A build made with the condition has no WebGL renderer and no shader sources in it. A build made without it has no DOM renderer. To ship both, make two builds.
+
+`DOM_RENDERING` from `@solidtv/solid` (or `isDomRendererActive()`) tells application code which of the two it was built for:
+
+```ts
+import { DOM_RENDERING } from '@solidtv/solid';
+
+if (!DOM_RENDERING) {
+  // WebGL only: register shaders, set up telemetry, ...
+}
+```
+
+?> Before 2.0 the DOM renderer took the `SOLIDTV_DOM_RENDERING` define and `Config.domRendererEnabled = true`. Both are gone: remove them and set the condition.

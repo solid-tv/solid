@@ -363,6 +363,12 @@ Beyond Solid itself:
   its fallback while a page is fetched.
 - **A style or `$state` block from a Solid store** is still read live on each
   apply, as in 1.8.
+- **The DOM renderer is chosen by a resolve condition.** The
+  `SOLIDTV_DOM_RENDERING` define and `Config.domRendererEnabled` are removed.
+  A DOM build sets the `@solidtv/dom` condition instead
+  ([DOM Renderer](/articles/domrenderer.md)); a WebGL build sets nothing and
+  no longer contains the DOM renderer, and a DOM build no longer contains
+  the WebGL one. One bundle cannot switch between the two at run time.
 - **`mergeProps`** is still exported under that name — the JSX compiler uses
   it for a spread on a component — and still carries SolidTV's Proxy-free fix
   for [solidjs/solid#2282](https://github.com/solidjs/solid/issues/2282).

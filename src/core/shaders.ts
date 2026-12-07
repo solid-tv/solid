@@ -1,5 +1,6 @@
 import * as lngr from '@solidtv/renderer';
-import * as lngr_shaders from '@solidtv/renderer/webgl/shaders';
+// Through the backend: a DOM build has no shader sources (backend/types.ts).
+import { shaders as lngr_shaders } from '#backend';
 
 import type {
   DashedBorderProps as ShaderDashedBorderProps,
@@ -20,7 +21,7 @@ export {
 };
 export { WebGlShader };
 
-import { SHADERS_ENABLED, isDomRendererActive } from './config.js';
+import { DOM_RENDERING, SHADERS_ENABLED } from './config.js';
 import type { CoreShaderManager } from './intrinsicTypes.js';
 import { IRendererShaderManager } from './dom-renderer/domRendererTypes.js';
 
@@ -127,17 +128,17 @@ function toValidVec4(value: unknown): Vec4 {
 export function registerDefaultShaderRounded(
   shManager: IRendererShaderManager,
 ) {
-  if (SHADERS_ENABLED && !isDomRendererActive())
+  if (!DOM_RENDERING && SHADERS_ENABLED)
     shManager.registerShaderType('rounded', defaultShaderRounded);
 }
 export function registerDefaultShaderShadow(shManager: CoreShaderManager) {
-  if (SHADERS_ENABLED && !isDomRendererActive())
+  if (!DOM_RENDERING && SHADERS_ENABLED)
     shManager.registerShaderType('shadow', defaultShaderShadow);
 }
 export function registerDefaultShaderRoundedWithBorder(
   shManager: CoreShaderManager,
 ) {
-  if (SHADERS_ENABLED && !isDomRendererActive())
+  if (!DOM_RENDERING && SHADERS_ENABLED)
     shManager.registerShaderType(
       'roundedWithBorder',
       defaultShaderRoundedWithBorder,
@@ -146,7 +147,7 @@ export function registerDefaultShaderRoundedWithBorder(
 export function registerDefaultShaderRoundedWithShadow(
   shManager: CoreShaderManager,
 ) {
-  if (SHADERS_ENABLED && !isDomRendererActive())
+  if (!DOM_RENDERING && SHADERS_ENABLED)
     shManager.registerShaderType(
       'roundedWithShadow',
       defaultShaderRoundedWithShadow,
@@ -155,37 +156,37 @@ export function registerDefaultShaderRoundedWithShadow(
 export function registerDefaultShaderRoundedWithBorderAndShadow(
   shManager: CoreShaderManager,
 ) {
-  if (SHADERS_ENABLED && !isDomRendererActive())
+  if (!DOM_RENDERING && SHADERS_ENABLED)
     shManager.registerShaderType(
       'roundedWithBorderWithShadow',
       defaultShaderRoundedWithBorderAndShadow,
     );
 }
 export function registerDefaultShaderHolePunch(shManager: CoreShaderManager) {
-  if (SHADERS_ENABLED && !isDomRendererActive())
+  if (!DOM_RENDERING && SHADERS_ENABLED)
     shManager.registerShaderType('holePunch', defaultShaderHolePunch);
 }
 export function registerDefaultShaderDashedBorder(
   shManager: CoreShaderManager,
 ) {
-  if (SHADERS_ENABLED && !isDomRendererActive())
+  if (!DOM_RENDERING && SHADERS_ENABLED)
     shManager.registerShaderType('dashedBorder', defaultShaderDashedBorder);
 }
 export function registerDefaultShaderRadialGradient(
   shManager: CoreShaderManager,
 ) {
-  if (SHADERS_ENABLED && !isDomRendererActive())
+  if (!DOM_RENDERING && SHADERS_ENABLED)
     shManager.registerShaderType('radialGradient', defaultShaderRadialGradient);
 }
 export function registerDefaultShaderLinearGradient(
   shManager: CoreShaderManager,
 ) {
-  if (SHADERS_ENABLED && !isDomRendererActive())
+  if (!DOM_RENDERING && SHADERS_ENABLED)
     shManager.registerShaderType('linearGradient', defaultShaderLinearGradient);
 }
 
 export function registerDefaultShaders(shManager: CoreShaderManager) {
-  if (SHADERS_ENABLED && !isDomRendererActive()) {
+  if (!DOM_RENDERING && SHADERS_ENABLED) {
     registerDefaultShaderRounded(shManager);
     registerDefaultShaderShadow(shManager);
     registerDefaultShaderRoundedWithBorder(shManager);

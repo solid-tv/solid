@@ -2526,9 +2526,3 @@ export function loadFontToDom(font: FontLoadOptions): void {
       .catch(() => {});
   }
 }
-
-export function isDomRenderer(
-  r: lng.RendererMain | DOMRendererMain,
-): r is DOMRendererMain {
-  return r instanceof DOMRendererMain;
-}

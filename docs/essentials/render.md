@@ -158,8 +158,6 @@ Besides `rendererOptions`, the `Config` object exposes several properties specif
 - **focusStateKey**: `string`
   The property key used to identify the focused state styling.
   - _Default_: `'$focus'`
-- **domRendererEnabled**: `boolean` (Default: `false`)
-  Whether the DOM renderer should be used instead of the SolidTV WebGL renderer.
 - **simpleAnimationsEnabled**: `boolean`
   Allows simple CSS-like transition properties without full engine overhead.
 - **throttleInput**: `number`

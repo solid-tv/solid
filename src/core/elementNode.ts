@@ -30,8 +30,8 @@ import {
   isFunction,
 } from './utils.js';
 import { compileBlock, shaderParse, type BlockPlan } from './stylePlan.js';
-import { isDev, SHADERS_ENABLED } from './env.js';
-import { Config, isDomRendererActive } from './config.js';
+import { isDev, DOM_RENDERING, SHADERS_ENABLED } from './env.js';
+import { Config } from './config.js';
 import type {
   RendererMain,
   INode,
@@ -1281,7 +1281,7 @@ export class ElementNode {
     if (this.rendered) {
       if (!this.lng.shader) {
         this.lng.shader = Config.convertToShader(this, target as StyleEffects);
-      } else if (isDomRendererActive()) {
+      } else if (DOM_RENDERING) {
         // eslint-disable-next-line no-self-assign -- lng.shader is a setter, force style update
         this.lng.shader = this.lng.shader;
       }
@@ -2755,7 +2755,7 @@ export class ElementNode {
       // pass, before the parent's layout (queued above) and before the frame,
       // instead of waiting for the walk's `loaded`. Not here: a write later
       // in this tick would lay it out twice (and `loaded` twice).
-      if (isDomRendererActive()) {
+      if (DOM_RENDERING) {
         // The DOM renderer measures again when a web font loads after the
         // text was measured (its size then was the fallback font's): lay the
         // container out at that size, as before 1.7.
@@ -3517,7 +3517,7 @@ Object.defineProperty(ElementNode.prototype, 'fontStretch', {
     return (this.lng as unknown as Record<string, unknown>).fontStretch;
   },
   set(this: ElementNode, v: unknown) {
-    if (this.rendered && !isDomRendererActive()) return;
+    if (this.rendered && !DOM_RENDERING) return;
     (this.lng as unknown as Record<string, unknown>).fontStretch = v;
   },
 });
@@ -3580,7 +3580,7 @@ export function createRawShaderAccessor<T>(key: keyof StyleEffects) {
             }
           }
         }
-        if (this.rendered && isDomRendererActive()) {
+        if (this.rendered && DOM_RENDERING) {
           // The DOM renderer restyles when its shader is assigned.
           (this.lng as IRendererNode).shader = shader;
         }

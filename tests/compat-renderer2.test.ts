@@ -7,10 +7,12 @@ import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 // options are dropped before the renderer is built, `shManager` is an alias of
 // the renderer, and each says once, in every build, that it was removed.
 //
-// The DOM renderer is the one active in this suite, so the real
-// `startLightningRenderer` runs here against a mocked renderer package (as
-// loadFonts.test.ts does). tests/webgl/compat-renderer2.test.tsx runs the
-// same alias on the real renderer.
+// This suite is built for the DOM renderer (the `@solidtv/dom` condition), so
+// the real `startLightningRenderer` runs here with the WebGL backend in place
+// of `#backend`, against a mocked renderer package (as loadFonts.test.ts
+// does). tests/webgl/compat-renderer2.test.tsx runs the same alias on the
+// real renderer.
+vi.mock('#backend', () => import('../src/core/backend/webgl.js'));
 
 const h = vi.hoisted(() => ({
   constructed: [] as unknown[],

@@ -8,6 +8,11 @@ import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 // Both paths hinge on the module-level `renderer` in lightningInit being unset,
 // so each case re-imports the module against a mocked renderer package.
 
+// This suite is built for the DOM renderer (the `@solidtv/dom` condition), so
+// `#backend` is the DOM backend: the WebGL one takes its place here, on the
+// mocked renderer package.
+vi.mock('#backend', () => import('../src/core/backend/webgl.js'));
+
 const prefetchFont = vi.fn();
 const loadFont = vi.fn(() => Promise.resolve());
 

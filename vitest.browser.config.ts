@@ -5,7 +5,6 @@ import solid from '@solidjs/vite-plugin';
 export default defineConfig(() => ({
   define: {
     __DEV__: true,
-    VITE_SOLIDTV_DOM_RENDERING: true,
   },
   plugins: [
     solid({
@@ -26,9 +25,11 @@ export default defineConfig(() => ({
       // .claude/** holds nested git worktrees with their own copies of tests.
       '.claude/**',
       // Contract tests that pin the DOM renderer of the jsdom run
-      // (vitest.config.ts defines SOLIDTV_DOM_RENDERING; here Solid renders
-      // through WebGL, so they fail), and publicApi (node:fs). The other
-      // contract files pass here.
+      // (vitest.config.ts sets the `@solidtv/dom` condition; here Solid
+      // renders through WebGL, so they fail), and publicApi and
+      // backendBundle (node). The other contract files pass here.
+      'tests/backend.test.ts',
+      'tests/backendBundle.test.ts',
       'tests/blobSrc.test.tsx',
       'tests/contract-lazy.test.tsx',
       'tests/contract-nodes.test.tsx',

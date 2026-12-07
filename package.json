@@ -52,6 +52,16 @@
       "default": "./dist/jsx-runtime.d.ts"
     }
   },
+  "imports": {
+    "#backend": {
+      "@solidtv/dom": {
+        "@solidtv/source": "./src/core/backend/dom.ts",
+        "default": "./dist/src/core/backend/dom.js"
+      },
+      "@solidtv/source": "./src/core/backend/webgl.ts",
+      "default": "./dist/src/core/backend/webgl.js"
+    }
+  },
   "sideEffects": false,
   "scripts": {
     "start": "pnpm run watch",

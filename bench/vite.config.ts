@@ -154,6 +154,8 @@ export default defineConfig({
     __emitBoundsEvents__: false,
     __enableCompressedTextures__: false,
     __renderTextBatching__: true,
+    // Arms A and B (1.6.4) read this; arm C takes its backend from the
+    // resolve conditions below (no `@solidtv/dom`: WebGL).
     SOLIDTV_DOM_RENDERING: false,
     __BENCH_ARM__: JSON.stringify(arm),
     __BENCH_RENDERER_MAJOR__: rendererMajor,

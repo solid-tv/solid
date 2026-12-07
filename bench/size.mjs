@@ -68,8 +68,9 @@ async function bundle(entry, index) {
     root,
     configFile: false,
     logLevel: 'warn',
-    // A WebGL build, as an app ships: the DOM renderer is compiled out.
-    define: { __DEV__: false, SOLIDTV_DOM_RENDERING: false },
+    // A WebGL build, as an app ships: no `@solidtv/dom` resolve condition,
+    // so the DOM renderer is not in it.
+    define: { __DEV__: false },
     plugins: [
       solidPlugin({
         refresh: false,

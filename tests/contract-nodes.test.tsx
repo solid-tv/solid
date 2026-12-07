@@ -2,7 +2,8 @@
 //
 // Behavioural, through the public API only: JSX props, ElementNode members
 // apps use, and `el.lng` (the raw renderer node, which apps also use). These
-// run on the DOM renderer (SOLIDTV_DOM_RENDERING), so `el.lng` is a DOMNode.
+// run on the DOM renderer (the `@solidtv/dom` condition), so `el.lng` is a
+// DOMNode.
 import * as v from 'vitest';
 import * as s from 'solid-js';
 import * as lng from '@solidtv/solid';

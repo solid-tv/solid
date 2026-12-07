@@ -1,8 +1,6 @@
 import * as lng from '@solidtv/solid';
 import * as v from 'vitest';
 
-lng.Config.domRendererEnabled = true;
-
 globalThis.ResizeObserver = class MockResizeObserver {
   constructor() {}
   observe() {}

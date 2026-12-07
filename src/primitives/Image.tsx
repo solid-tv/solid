@@ -6,7 +6,7 @@ import {
   untrack,
 } from 'solid-js';
 import { ImageTexture, renderer, type NodeProps } from '@solidtv/solid';
-import { Config } from '../core/config.js';
+import { DOM_RENDERING } from '../core/config.js';
 
 export interface ImageProps extends NodeProps {
   src: string;
@@ -32,7 +32,7 @@ export const Image: Component<ImageProps> = (props) => {
   // from a render effect: Solid 2.0 rejects that write. Renderer 2.x loads
   // the texture only once a node shows it.
   const texture = createMemo<ImageTexture | null>(() => {
-    if (Config.domRendererEnabled) {
+    if (DOM_RENDERING) {
       return null;
     }
     const srcTexture = renderer.createTexture('ImageTexture', props);
@@ -43,7 +43,7 @@ export const Image: Component<ImageProps> = (props) => {
   });
 
   // The DOM renderer: load the image, then show it.
-  if (Config.domRendererEnabled) {
+  if (DOM_RENDERING) {
     createEffect(
       () => ({ source: props.src, fallback: props.fallback }),
       ({ source, fallback }) => {

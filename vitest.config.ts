@@ -4,7 +4,6 @@ import solidPlugin from '@solidjs/vite-plugin';
 export default defineConfig(() => ({
   define: {
     __DEV__: false,
-    SOLIDTV_DOM_RENDERING: true,
   },
   plugins: [
     solidPlugin({
@@ -40,7 +39,9 @@ export default defineConfig(() => ({
     },
   },
   resolve: {
-    conditions: ['@solidtv/source', 'browser', 'development'],
+    // '@solidtv/dom': these tests run on the DOM renderer (package.json
+    // `imports`, `#backend`). tests/webgl runs the default, WebGL.
+    conditions: ['@solidtv/dom', '@solidtv/source', 'browser', 'development'],
     alias: [
       // @solidjs/router ships its factory as untranspiled .jsx under the
       // `solid` condition, so the Solid plugin compiles it with our
