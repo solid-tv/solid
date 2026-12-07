@@ -61,19 +61,24 @@ v.describe('Portal', () => {
 });
 
 v.describe('MarqueeText', () => {
+  // The renderer's `loaded` for the contained text: whether it was cut to fit.
+  const loaded = (text: lng.ElementNode, truncated: boolean) =>
+    text.onEvent?.loaded?.call(text, text, { truncated } as never);
+
   v.test('scrolls two copies once the text is wider than the clip, and stops when marquee turns off', () => {
     const [marquee, setMarquee] = s.createSignal(false);
     let box!: lng.ElementNode;
     const dispose = renderer.render(() => (
-      <view ref={box}>
+      <view ref={box} width={100}>
         <MarqueeText clipWidth={100} marquee={marquee()}>
           A text wider than the clip
         </MarqueeText>
       </view>
     ));
     s.flush();
-    // Not focused yet: only the contained text.
+    // Not focused yet: only the contained text, which the renderer cut.
     v.expect(box.children.length).toBe(1);
+    loaded(box.children[0] as lng.ElementNode, true);
 
     setMarquee(true);
     s.flush();
@@ -110,6 +115,125 @@ v.describe('MarqueeText', () => {
     s.flush();
     v.expect(contained!.hidden).toBe(false);
     v.expect(stops.sort()).toEqual(['first', 'second']);
+    // Once made, the copies stay for the next time.
+    v.expect(box.children.length).toBe(3);
+    dispose();
+  });
+
+  v.test('a text that fits makes no copies when it is focused', () => {
+    const [marquee, setMarquee] = s.createSignal(false);
+    let box!: lng.ElementNode;
+    const dispose = renderer.render(() => (
+      <view ref={box} width={100}>
+        <MarqueeText clipWidth={100} marquee={marquee()}>
+          Fits
+        </MarqueeText>
+      </view>
+    ));
+    s.flush();
+    loaded(box.children[0] as lng.ElementNode, false);
+
+    setMarquee(true);
+    s.flush();
+    v.expect(box.children.length).toBe(1);
+    v.expect((box.children[0] as lng.ElementNode).hidden).toBe(false);
+    dispose();
+  });
+
+  v.test('a text cut while it is focused gets its copies then', () => {
+    const [marquee, setMarquee] = s.createSignal(false);
+    let box!: lng.ElementNode;
+    const dispose = renderer.render(() => (
+      <view ref={box} width={100}>
+        <MarqueeText clipWidth={100} marquee={marquee()}>
+          Fits
+        </MarqueeText>
+      </view>
+    ));
+    s.flush();
+    const contained = box.children[0] as lng.ElementNode;
+    loaded(contained, false);
+    setMarquee(true);
+    s.flush();
+    v.expect(box.children.length).toBe(1);
+
+    // Its text changed to one that no longer fits.
+    loaded(contained, true);
+    s.flush();
+    v.expect(box.children.length).toBe(3);
+    dispose();
+  });
+
+  v.test('a text with no width to be cut to gets its copies when focused, as before', () => {
+    const [marquee, setMarquee] = s.createSignal(false);
+    let box!: lng.ElementNode;
+    // No width to contain the text in: the renderer cannot tell whether it
+    // overflows, so the copies measure it.
+    const dispose = renderer.render(() => (
+      <view ref={box} width={0}>
+        <MarqueeText clipWidth={100} marquee={marquee()}>
+          A text wider than the clip
+        </MarqueeText>
+      </view>
+    ));
+    s.flush();
+    loaded(box.children[0] as lng.ElementNode, false);
+
+    setMarquee(true);
+    s.flush();
+    v.expect(box.children.length).toBe(3);
+    dispose();
+  });
+
+  v.test('its own props are not written to the text nodes', () => {
+    const [marquee, setMarquee] = s.createSignal(false);
+    let box!: lng.ElementNode;
+    const dispose = renderer.render(() => (
+      <view ref={box} width={100}>
+        <MarqueeText
+          clipWidth={100}
+          marquee={marquee()}
+          speed={100}
+          delay={500}
+          scrollGap={20}
+          easing="linear"
+          fontSize={30}
+        >
+          A text wider than the clip
+        </MarqueeText>
+      </view>
+    ));
+    s.flush();
+    loaded(box.children[0] as lng.ElementNode, true);
+    setMarquee(true);
+    s.flush();
+
+    for (const text of box.children as lng.ElementNode[]) {
+      v.expect(text.fontSize).toBe(30);
+      for (const own of ['marquee', 'clipWidth', 'speed', 'delay', 'scrollGap', 'easing']) {
+        v.expect(text[own], own).toBeUndefined();
+      }
+    }
+    dispose();
+  });
+
+  v.test("the app's own loaded handler still hears the contained text", () => {
+    const heard: unknown[] = [];
+    let box!: lng.ElementNode;
+    const dispose = renderer.render(() => (
+      <view ref={box} width={100}>
+        <MarqueeText
+          clipWidth={100}
+          marquee={false}
+          onEvent={{ loaded: (_el, payload) => heard.push(payload) }}
+        >
+          Fits
+        </MarqueeText>
+      </view>
+    ));
+    s.flush();
+    loaded(box.children[0] as lng.ElementNode, false);
+    v.expect(heard).toEqual([{ truncated: false }]);
     dispose();
   });
 });

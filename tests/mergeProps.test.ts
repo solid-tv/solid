@@ -22,6 +22,14 @@ v.describe('mergeProps (Proxy-free safe)', () => {
     },
   );
 
+  // Every component spread calls it: with Proxy there is no wrapper around
+  // solid-js's merge, so no argument array is made per call.
+  v.test('is solid-js merge itself when Proxy is available', async () => {
+    const { mergeProps } = await import('../src/mergeProps.js');
+    const { merge } = await import('solid-js');
+    v.expect(mergeProps).toBe(merge);
+  });
+
   v.test(
     'preserves function-source (reactive spread) props without Proxy',
     async () => {

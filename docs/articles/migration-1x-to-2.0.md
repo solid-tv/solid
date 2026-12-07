@@ -369,6 +369,16 @@ Beyond Solid itself:
   ([DOM Renderer](/articles/domrenderer.md)); a WebGL build sets nothing and
   no longer contains the DOM renderer, and a DOM build no longer contains
   the WebGL one. One bundle cannot switch between the two at run time.
+- **The task queue runs one task per `Config.taskDelay`.** `scheduleTask`
+  used to start a timer for every call, so tasks ran in bursts, and one whose
+  timer was already running ran even after a key press paused the queue. A
+  `LazyRow` or `LazyColumn` with `eagerLoad` now mounts one item per
+  `taskDelay` (50ms by default); lower `Config.taskDelay` if that is too slow.
+- **`MarqueeText` makes its two scrolling copies only for a text that was
+  cut.** A focused text that fits its clip gets no extra nodes, and a text
+  within 10px of the clip's width no longer scrolls. The marquee's own props
+  (`marquee`, `clipWidth`, `speed`, `delay`, `scrollGap`, `easing`) are no
+  longer set on the text nodes.
 - **`mergeProps`** is still exported under that name — the JSX compiler uses
   it for a spread on a component — and still carries SolidTV's Proxy-free fix
   for [solidjs/solid#2282](https://github.com/solidjs/solid/issues/2282).

@@ -73,6 +73,8 @@ export { mergeProps } from './mergeProps.js';
 type Task = () => void;
 const taskQueue: Task[] = [];
 let tasksEnabled = false;
+// The queue's one timer; undefined while none is armed.
+let taskTimer: ReturnType<typeof setTimeout> | undefined;
 
 createRoot(() => {
   // should change whenever a keypress occurs, so we disable the task queue
@@ -88,6 +90,9 @@ createRoot(() => {
 
 export function setTasksEnabled(enabled: boolean): void {
   tasksEnabled = enabled;
+  if (enabled) {
+    processTasks();
+  }
 }
 
 export function clearTasks(): void {
@@ -106,15 +111,29 @@ export function scheduleTask(
   processTasks();
 }
 
+// Arms the timer for the next task, unless it is armed already: one task per
+// `Config.taskDelay`, however often a task is scheduled or the renderer
+// reports `idle`.
 function processTasks(): void {
-  if (tasksEnabled && taskQueue.length) {
-    setTimeout(() => {
-      const task = taskQueue.shift();
-      if (task) {
-        task();
-        processTasks();
-      }
-    }, Config.taskDelay || 50);
+  if (taskTimer === undefined && tasksEnabled && taskQueue.length > 0) {
+    taskTimer = setTimeout(runTask, Config.taskDelay || 50);
+  }
+}
+
+function runTask(): void {
+  taskTimer = undefined;
+  // Paused since the timer was armed (a key press): `idle`, or
+  // setTasksEnabled(true), arms it again.
+  if (!tasksEnabled) {
+    return;
+  }
+  const task = taskQueue.shift();
+  if (task !== undefined) {
+    try {
+      task();
+    } finally {
+      processTasks();
+    }
   }
 }
 

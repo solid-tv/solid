@@ -45,13 +45,15 @@ function resolveSource(source: unknown): unknown {
  *
  * @see https://github.com/solidjs/solid/issues/2282
  */
-export const mergeProps = ((...sources: unknown[]) => {
-  if (SUPPORTS_PROXY) {
-    return merge(...(sources as Parameters<typeof merge>));
-  }
-  return merge(
-    ...(sources.map((source) =>
-      typeof source === 'function' ? resolveSource(source) : source,
-    ) as Parameters<typeof merge>),
-  );
-}) as typeof merge;
+export const mergeProps = (
+  SUPPORTS_PROXY
+    ? // solid-js's merge itself: every component spread calls this, and a
+      // wrapper would make an argument array per call.
+      merge
+    : (...sources: unknown[]) =>
+        merge(
+          ...(sources.map((source) =>
+            typeof source === 'function' ? resolveSource(source) : source,
+          ) as Parameters<typeof merge>),
+        )
+) as typeof merge;

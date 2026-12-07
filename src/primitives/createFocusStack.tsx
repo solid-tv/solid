@@ -29,38 +29,31 @@ interface FocusStackContextType {
 const FocusStackContext = s.createContext<FocusStackContextType | undefined>(undefined);
 
 export function FocusStackProvider(props: { children: s.Element}) {
-  // ownedWrite: written from key handlers, which the focus manager runs
-  // inside its owner; Solid 2.0 rejects such a write otherwise.
-  const [_focusStack, setFocusStack] = s.createSignal<ElementNode[]>([], {
-    ownedWrite: true,
-  });
+  // A plain array: nothing reads the stack reactively.
+  const stack: ElementNode[] = [];
 
   function storeFocus(element: ElementNode, prevElement?: ElementNode) {
     const elm = prevElement || element;
     if (elm) {
-      setFocusStack(stack => [...stack, elm]);
+      stack.push(elm);
     }
   }
 
   function restoreFocus(): boolean {
-    let wasFocused = false;
-    setFocusStack((stack) => {
-      let prevElement = stack.pop();
-      // Skip elements destroyed since they were stored
-      while (prevElement?.destroyed) {
-        prevElement = stack.pop();
-      }
-      if (prevElement && typeof prevElement.setFocus === 'function') {
-        prevElement.setFocus();
-        wasFocused = true;
-      }
-      return [...stack];
-    });
-    return wasFocused;
+    let prevElement = stack.pop();
+    // Skip elements destroyed since they were stored
+    while (prevElement?.destroyed) {
+      prevElement = stack.pop();
+    }
+    if (prevElement && typeof prevElement.setFocus === 'function') {
+      prevElement.setFocus();
+      return true;
+    }
+    return false;
   }
 
   function clearFocusStack() {
-    setFocusStack([]);
+    stack.length = 0;
   }
 
   return (

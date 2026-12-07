@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { suppressKeyUntilRelease } from '../core/focusManager.js';
 import type { ElementNode } from '../core/elementNode.js';
 
@@ -96,12 +95,8 @@ export type UseHoldProps = {
  */
 
 export function useHold(props: UseHoldProps): [HoldHandler, HoldHandler] {
-  const holdThreshold = createMemo(() => props.holdThreshold ?? 500);
-  const performOnEnterImmediately = createMemo(
-    () => props.performOnEnterImmediately ?? false,
-  );
-  const holdRequiresRepeat = createMemo(() => props.holdRequiresRepeat ?? true);
-
+  // The options are read from `props` at each press: only the handlers below
+  // read them, and nothing tracks there.
   let holdTimeout = -1;
   let enterFired = false; // onEnter already fired for this press
   let holdFired = false; // onHold already fired for this press
@@ -143,14 +138,14 @@ export function useHold(props: UseHoldProps): [HoldHandler, HoldHandler] {
     reset();
     press = [e, target, handlerElm];
 
-    if (performOnEnterImmediately()) {
+    if (props.performOnEnterImmediately) {
       enterFired = true;
       props.onEnter(...press);
     }
 
     holdTimeout = setTimeout(() => {
       holdTimeout = -1;
-      if (repeated || !holdRequiresRepeat()) {
+      if (repeated || props.holdRequiresRepeat === false) {
         // Held past the threshold → hold gesture.
         holdFired = true;
         // The key is still down and will keep repeating. Drop those repeats so
@@ -164,7 +159,7 @@ export function useHold(props: UseHoldProps): [HoldHandler, HoldHandler] {
         enterFired = true;
         props.onEnter(...press);
       }
-    }, holdThreshold()) as unknown as number;
+    }, props.holdThreshold ?? 500) as unknown as number;
 
     return true;
   };
