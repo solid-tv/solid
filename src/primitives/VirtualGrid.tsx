@@ -1,7 +1,7 @@
 import * as s from 'solid-js';
 import * as lng from '@solidtv/solid';
 import * as lngp from '@solidtv/solid/primitives';
-import { List } from '@solid-primitives/list';
+import { RecycledList } from './utils/RecycledList.js';
 import * as utils from '../utils.js';
 import { createEffectOn } from './utils/createEffectOn.js';
 // Imported directly, not via lngp: this call runs at module init, and the
@@ -331,7 +331,7 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>): s.Element {
       onSelectedChanged={chainedOnSelectedChanged}
       style={styleOnce}
     >
-      <List each={slice()} recycle>{props.children}</List>
+      <RecycledList each={slice()}>{props.children}</RecycledList>
     </view>
   );
 

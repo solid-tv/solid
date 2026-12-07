@@ -92,10 +92,6 @@
   "author": "Chris Lorenzo",
   "license": "Apache-2.0",
   "dependencies": {
-    "@solid-primitives/event-listener": "^3.0.0",
-    "@solid-primitives/list": "^1.0.0",
-    "@solid-primitives/mouse": "^4.0.0",
-    "@solid-primitives/scheduled": "^2.0.0",
     "@solidjs/universal": "^2.0.5"
   },
   "devDependencies": {

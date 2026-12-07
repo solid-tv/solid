@@ -1,7 +1,7 @@
 import * as s from 'solid-js';
 import * as lng from '@solidtv/solid';
 import * as lngp from '@solidtv/solid/primitives';
-import { List } from '@solid-primitives/list';
+import { RecycledList } from './utils/RecycledList.js';
 import * as utils from '../utils.js';
 import { createEffectOn } from './utils/createEffectOn.js';
 import {
@@ -713,9 +713,7 @@ function createVirtual<T>(
       onLayout={onLayout}
       style={style}
     >
-      <List each={sliceItems()} recycle>
-        {props.children}
-      </List>
+      <RecycledList each={sliceItems()}>{props.children}</RecycledList>
     </view>
   );
 

@@ -34,7 +34,7 @@ export default defineConfig(() => ({
         // graph and one set of resolve conditions (the browser development
         // builds), and vi.resetModules() re-evaluates all of them together:
         // tests/mergeProps.test.ts loads them again with Proxy stubbed away.
-        inline: [/solid-js/, /@solidjs[\\/+]/, /@solid-primitives[\\/+]/],
+        inline: [/solid-js/, /@solidjs[\\/+]/],
       },
     },
   },

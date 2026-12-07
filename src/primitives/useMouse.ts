@@ -7,10 +7,7 @@ import {
   isFunction,
   rootNode,
 } from '../index.js';
-import { makeEventListener } from '@solid-primitives/event-listener';
-import { useMousePosition } from '@solid-primitives/mouse';
-import { createScheduled, throttle } from '@solid-primitives/scheduled';
-import { createEffect, createSignal, getOwner, runWithOwner } from 'solid-js';
+import { createSignal, getOwner, onCleanup, runWithOwner } from 'solid-js';
 
 type CustomState = `$${string}`;
 
@@ -117,9 +114,15 @@ export const isCursorVisible = () => {
   return cursorVisible();
 };
 
+// The wheel is throttled: its events within 250ms come to one key press,
+// 250ms after the first, in the direction of the last.
+let scrollThrottle: ReturnType<typeof setTimeout> | undefined;
+let lastWheelDeltaY = 0;
 let scrollTimeout: ReturnType<typeof setTimeout>;
-const handleScroll = throttle((e: WheelEvent): void => {
-  const deltaY = e.deltaY;
+
+const scrollByWheel = (): void => {
+  scrollThrottle = undefined;
+  const deltaY = lastWheelDeltaY;
   if (deltaY < 0) {
     document.body.dispatchEvent(createKeyboardEvent('ArrowUp', 38));
   } else if (deltaY > 0) {
@@ -133,7 +136,16 @@ const handleScroll = throttle((e: WheelEvent): void => {
     document.body.dispatchEvent(createKeyboardEvent('ArrowUp', 38, 'keyup'));
     document.body.dispatchEvent(createKeyboardEvent('ArrowDown', 40, 'keyup'));
   }, 250);
-}, 250);
+};
+
+const handleScroll = (e: WheelEvent): void => {
+  lastWheelDeltaY = e.deltaY;
+  if (scrollThrottle === undefined) {
+    scrollThrottle = setTimeout(scrollByWheel, 250);
+  }
+};
+
+const PASSIVE: AddEventListenerOptions = { passive: true };
 
 function findElementWithCustomState<TApp extends ElementNode>(
   myApp: TApp,
@@ -414,10 +426,6 @@ export function useMouse<TApp extends ElementNode = ElementNode>(
   throttleBy: number = 100,
   options?: UseMouseOptions,
 ): void {
-  // @solid-primitives/mouse 4 types this through a singleton-root helper
-  // that erases it to `unknown`; the value is the position it always was.
-  const pos = useMousePosition() as { x: number; y: number };
-  const scheduled = createScheduled((fn) => throttle(fn, throttleBy));
   let previousElement: ElementNode | null = null;
   const pressedElementRef: { current: ElementNode | null } = { current: null };
   const customStates = options?.customStates;
@@ -445,73 +453,129 @@ export function useMouse<TApp extends ElementNode = ElementNode>(
 
   const focusKey = Config.focusStateKey;
 
-  makeEventListener(window, 'wheel', handleScroll);
-  makeEventListener(window, 'click', handleClickContext);
-  makeEventListener(window, 'mousedown', handleMouseDownContext);
-  createEffect(
-    () => {
-      // The schedule tick and the pointer position are tracked here.
-      // `scheduled()` registers an onCleanup, which a compute may do and a
-      // tracked effect may not. The effect below walks plain ElementNodes
-      // and tracks nothing.
-      if (!scheduled()) return null;
-      return { x: pos.x, y: pos.y };
-    },
-    (coords) => {
-      if (!coords) return;
-
-      const path = getChildrenByPosition(
-        myApp,
-        coords.x,
-        coords.y,
-        respectClipping,
-      );
-      let activeElm: ElementNode | undefined;
-      for (let i = path.length - 1; i >= 0; i--) {
-        const el = path[i]!;
-        if (
-          el.onEnter ||
-          el.onMouseClick ||
-          el.onFocus ||
-          el[focusKey] ||
-          (hoverState && el[hoverState])
-        ) {
-          activeElm = el;
-          break;
-        }
+  // The element under the pointer takes the hover state, or the focus.
+  const hover = (): void => {
+    const path = getChildrenByPosition(
+      myApp,
+      pointerX,
+      pointerY,
+      respectClipping,
+    );
+    let activeElm: ElementNode | undefined;
+    for (let i = path.length - 1; i >= 0; i--) {
+      const el = path[i]!;
+      if (
+        el.onEnter ||
+        el.onMouseClick ||
+        el.onFocus ||
+        el[focusKey] ||
+        (hoverState && el[hoverState])
+      ) {
+        activeElm = el;
+        break;
       }
+    }
 
-      if (!activeElm) {
-        if (previousElement && hoverState) {
-          removeCustomStateFromElement(previousElement, hoverState);
-          previousElement = null;
-        }
-        return;
-      }
-
-      let p = activeElm.parent;
-      while (p?.forwardStates) {
-        activeElm = p;
-        p = p.parent;
-      }
-
-      // Update Row & Column Selected property
-      const activeElmParent = activeElm.parent;
-      if (activeElmParent?.selected !== undefined) {
-        activeElmParent.selected = activeElmParent.children.indexOf(activeElm);
-      }
-
-      if (previousElement && previousElement !== activeElm && hoverState) {
+    if (!activeElm) {
+      if (previousElement && hoverState) {
         removeCustomStateFromElement(previousElement, hoverState);
+        previousElement = null;
       }
+      return;
+    }
 
-      if (hoverState) {
-        addCustomStateToElement(activeElm, hoverState);
-      } else {
-        activeElm.setFocus();
-      }
+    let p = activeElm.parent;
+    while (p?.forwardStates) {
+      activeElm = p;
+      p = p.parent;
+    }
 
-      previousElement = activeElm;
-    },
-  );
+    // Update Row & Column Selected property
+    const activeElmParent = activeElm.parent;
+    if (activeElmParent?.selected !== undefined) {
+      activeElmParent.selected = activeElmParent.children.indexOf(activeElm);
+    }
+
+    if (previousElement && previousElement !== activeElm && hoverState) {
+      removeCustomStateFromElement(previousElement, hoverState);
+    }
+
+    if (hoverState) {
+      addCustomStateToElement(activeElm, hoverState);
+    } else {
+      activeElm.setFocus();
+    }
+
+    previousElement = activeElm;
+  };
+
+  // When the pointer's moves come to a hover. As it was with
+  // @solid-primitives' createScheduled over a throttle, state for state:
+  //  - a window is open (`hoverTimer`): moves only record the position, and
+  //    the window's end hovers at the last one;
+  //  - a window has just ended (`hoverAtOnce`): the next move hovers at once;
+  //  - otherwise the next move opens a window of `throttleBy` ms.
+  // The first window opens here, so the first hover comes `throttleBy` ms
+  // from now, wherever the pointer then is (the origin, if it has not moved).
+  let pointerX = 0;
+  let pointerY = 0;
+  let hoverAtOnce = false;
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const endHoverWindow = (): void => {
+    hoverTimer = undefined;
+    hoverAtOnce = true;
+    hover();
+  };
+
+  const pointerAt = (x: number, y: number): void => {
+    if (x === pointerX && y === pointerY) {
+      return;
+    }
+    pointerX = x;
+    pointerY = y;
+    if (hoverTimer !== undefined) {
+      return;
+    }
+    if (hoverAtOnce) {
+      hoverAtOnce = false;
+      hover();
+    } else {
+      hoverTimer = setTimeout(endHoverWindow, throttleBy);
+    }
+  };
+
+  // The mouse reports page coordinates, a touch its client ones (as
+  // @solid-primitives/mouse read them).
+  const handleMouseMove = (e: MouseEvent): void => {
+    pointerAt(e.pageX, e.pageY);
+  };
+  const handleTouch = (e: TouchEvent): void => {
+    const touch = e.touches[0];
+    if (touch !== undefined) {
+      pointerAt(touch.clientX, touch.clientY);
+    }
+  };
+
+  window.addEventListener('wheel', handleScroll);
+  window.addEventListener('click', handleClickContext);
+  window.addEventListener('mousedown', handleMouseDownContext);
+  window.addEventListener('mousemove', handleMouseMove, PASSIVE);
+  window.addEventListener('dragover', handleMouseMove, PASSIVE);
+  window.addEventListener('touchstart', handleTouch, PASSIVE);
+  window.addEventListener('touchmove', handleTouch, PASSIVE);
+  hoverTimer = setTimeout(endHoverWindow, throttleBy);
+
+  if (owner) {
+    onCleanup(() => {
+      clearTimeout(hoverTimer);
+      window.removeEventListener('wheel', handleScroll);
+      window.removeEventListener('click', handleClickContext);
+      window.removeEventListener('mousedown', handleMouseDownContext);
+      window.removeEventListener('mousemove', handleMouseMove, PASSIVE);
+      window.removeEventListener('dragover', handleMouseMove, PASSIVE);
+      window.removeEventListener('touchstart', handleTouch, PASSIVE);
+      window.removeEventListener('touchmove', handleTouch, PASSIVE);
+    });
+  }
 }

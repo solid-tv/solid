@@ -719,3 +719,116 @@ v.describe('useMouse respectClipping', () => {
     },
   );
 });
+
+// How the pointer is followed: its position is read from mousemove and from a
+// touch, the moves inside one `throttleBy` window come to one hover at the
+// last position, and nothing listens once the owner is gone.
+v.describe('useMouse pointer tracking', () => {
+  const dispatchTouchStart = (x: number, y: number) => {
+    const event = new Event('touchstart', { bubbles: true });
+    Object.defineProperty(event, 'touches', {
+      value: [{ clientX: x, clientY: y }],
+    });
+    window.dispatchEvent(event);
+  };
+
+  const twoButtons = (
+    refs: { app?: lng.ElementNode; a?: lng.ElementNode; b?: lng.ElementNode },
+    onFocusA: () => void,
+    onFocusB: () => void,
+    onClickA?: () => void,
+  ) => (
+    <view ref={refs.app} width={1920} height={1080}>
+      <view
+        ref={refs.a}
+        x={100}
+        y={100}
+        width={100}
+        height={100}
+        onFocus={onFocusA}
+        onMouseClick={onClickA}
+      />
+      <view
+        ref={refs.b}
+        x={400}
+        y={100}
+        width={100}
+        height={100}
+        onFocus={onFocusB}
+      />
+    </view>
+  );
+
+  v.test('moves inside one throttle window: the last position is hovered, the ones between are not', async () => {
+    const refs: { app?: lng.ElementNode; a?: lng.ElementNode; b?: lng.ElementNode } = {};
+    const onFocusA = v.vi.fn();
+    const onFocusB = v.vi.fn();
+
+    const dispose = renderer.render(() => {
+      const root = twoButtons(refs, onFocusA, onFocusB);
+      useMouse(refs.app, 100);
+      return root;
+    });
+
+    // Whether the first move of a burst is hovered at once or with the
+    // window depends on what came before it; the moves after it never are.
+    await wait(150);
+    dispatchMouseMove(900, 900); // over neither
+    await wait(20);
+    dispatchMouseMove(150, 150); // over a
+    await wait(20);
+    dispatchMouseMove(450, 150); // over b, the last
+    await wait(200);
+
+    v.assert.equal(onFocusA.mock.calls.length, 0, 'a was passed over');
+    v.assert.equal(onFocusB.mock.calls.length, 1);
+    v.assert.equal(lng.activeElement(), refs.b);
+    dispose();
+  });
+
+  v.test('a touch moves the pointer too', async () => {
+    const refs: { app?: lng.ElementNode; a?: lng.ElementNode; b?: lng.ElementNode } = {};
+    const onFocusB = v.vi.fn();
+
+    const dispose = renderer.render(() => {
+      const root = twoButtons(refs, () => {}, onFocusB);
+      useMouse(refs.app, 5);
+      return root;
+    });
+
+    await wait(20);
+    dispatchTouchStart(450, 150);
+    await wait(80);
+
+    v.assert.equal(onFocusB.mock.calls.length, 1);
+    v.assert.equal(lng.activeElement(), refs.b);
+    dispose();
+  });
+
+  v.test('once its owner is disposed, a move and a click do nothing', async () => {
+    const refs: { app?: lng.ElementNode; a?: lng.ElementNode; b?: lng.ElementNode } = {};
+    const onFocusB = v.vi.fn();
+    const onClickA = v.vi.fn();
+
+    const dispose = renderer.render(() => {
+      const root = twoButtons(refs, () => {}, onFocusB, onClickA);
+      useMouse(refs.app, 5);
+      return root;
+    });
+
+    await wait(20);
+    refs.a!.setFocus();
+    await wait(20);
+    v.assert.equal(lng.activeElement(), refs.a);
+    dispatchClick(150, 150);
+    v.assert.equal(onClickA.mock.calls.length, 1, 'the click is heard while mounted');
+
+    dispose();
+    dispatchClick(150, 150);
+    dispatchMouseMove(450, 150);
+    await wait(80);
+
+    v.assert.equal(onClickA.mock.calls.length, 1, 'no click after dispose');
+    v.assert.equal(onFocusB.mock.calls.length, 0, 'no hover after dispose');
+  });
+});

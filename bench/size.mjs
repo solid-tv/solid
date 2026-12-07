@@ -1,8 +1,7 @@
 // Bundle size of the package: `node bench/size.mjs [--out file.json]`.
 //
-// Two entries, each built with Vite in lib mode with solid-js, the renderer,
-// the router and @solid-primitives external, then minified with terser and
-// gzipped at level 9:
+// Two entries, each built with Vite in lib mode with solid-js, the renderer
+// and the router external, then minified with terser and gzipped at level 9:
 //   every export       src/index.ts + src/primitives/index.ts (both entries)
 //   typical app slice  createRenderer, Config, Row, Column, useFocusManager
 //                      and one <view>/<text> (the intrinsic element path)
@@ -26,7 +25,6 @@ const external = [
   /^solid-js(\/.*)?$/,
   /^@solidtv\/renderer(\/.*)?$/,
   /^@solidjs\/router(\/.*)?$/,
-  /^@solid-primitives\/.*/,
   /^@solidjs\/universal(\/.*)?$/,
   /^@solidjs\/web(\/.*)?$/,
 ];

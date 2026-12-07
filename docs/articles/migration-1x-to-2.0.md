@@ -34,7 +34,7 @@ reach application code. This guide covers what you have to change.
     "solid-js": "^2.0.5",
     // only if you use @solidtv/solid/primitives/router
     "@solidjs/router": "^2.0.1",
-    // the router and @solid-primitives import it
+    // only with the router, which imports it
     "@solidjs/web": "^2.0.5",
   },
   "devDependencies": {
