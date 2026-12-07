@@ -414,15 +414,8 @@ v.describe('LazyColumn', () => {
       ));
       v.expect(col.children.length).toBe(5);
       // Background mounts go through scheduleTask, which runs only after the
-      // renderer's 'idle' event. The DOM renderer used by these tests never
-      // emits it, so raise it as the WebGL renderer would.
-      await wait(50);
-      v.expect(col.children.length).toBe(5);
-      (
-        renderer.renderer as unknown as {
-          emit: (event: string, data: unknown) => void;
-        }
-      ).emit('idle', {});
+      // renderer's 'idle' event: the DOM renderer raises it once the mount's
+      // writes have stopped, as the WebGL renderer does.
       await v.vi.waitFor(() => v.expect(col.children.length).toBe(20), {
         timeout: 2000,
       });

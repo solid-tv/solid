@@ -374,6 +374,9 @@ Beyond Solid itself:
   timer was already running ran even after a key press paused the queue. A
   `LazyRow` or `LazyColumn` with `eagerLoad` now mounts one item per
   `taskDelay` (50ms by default); lower `Config.taskDelay` if that is too slow.
+  The DOM renderer now reports `idle` as the WebGL renderer does, so the
+  queue, and `eagerLoad` with it, runs on a DOM build too: before, it never
+  started there.
 - **`MarqueeText` makes its two scrolling copies only for a text that was
   cut.** A focused text that fits its clip gets no extra nodes, and a text
   within 10px of the clip's width no longer scrolls. The marquee's own props

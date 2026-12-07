@@ -75,6 +75,8 @@ Tasks are processed when `tasksEnabled` is `true`, one at a time: the queue runs
 
 Additionally, `tasksEnabled` is automatically **disabled during keypresses** and re-enabled when the renderer is idle. This behavior ensures smooth UI updates without interference from background tasks.
 
+Both renderers report `idle` the same way: once what is shown has stopped changing, and again each time it stops after changing. A running animation, a looping one included, holds it off. The WebGL renderer raises it when its frame loop stops; the [DOM renderer](/articles/domrenderer.md) raises it on the first animation frame that saw no write to the page and no running animation since the frame before.
+
 ### **Automatic Task Disabling on Keypress**
 
 ```ts
