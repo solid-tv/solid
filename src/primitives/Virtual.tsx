@@ -3,7 +3,6 @@ import * as lng from '@solidtv/solid';
 import * as lngp from '@solidtv/solid/primitives';
 import { RecycledList } from './utils/RecycledList.js';
 import * as utils from '../utils.js';
-import { createEffectOn } from './utils/createEffectOn.js';
 import {
   defaultTransitionBack,
   defaultTransitionForward,
@@ -422,7 +421,7 @@ function createVirtual<T>(
       }
     }
 
-    if (props.debugInfo) {
+    if (lng.isDev && props.debugInfo) {
       console.log(`[Virtual]`, {
         cursor: c,
         delta,
@@ -631,8 +630,11 @@ function createVirtual<T>(
     });
   };
 
+  // The effects below take their dependencies from the compute and do their
+  // work untracked: an effect function may not read a signal without saying
+  // so (Solid warns in development).
   let doOnce = initiallyLocked;
-  createEffectOn([effectiveWrap, items], () => {
+  const offsetForWrap = () => {
     if (!viewRef || itemCount() === 0 || !effectiveWrap() || doOnce) return;
     doOnce = true;
     if (itemCount() <= props.displaySize) {
@@ -650,11 +652,22 @@ function createVirtual<T>(
       originalPosition = viewRef.lng[axis];
       targetPosition = viewRef.lng[axis];
     });
-  });
+  };
+  s.createEffect(
+    () => [effectiveWrap(), items()],
+    () => {
+      s.untrack(offsetForWrap);
+    },
+  );
 
-  createEffectOn([() => props.selected, items], updateSelected);
+  s.createEffect(
+    () => [props.selected, items()] as [number | undefined, unknown],
+    (input) => {
+      s.untrack(() => updateSelected(input));
+    },
+  );
 
-  createEffectOn(items, () => {
+  const windowForItems = () => {
     if (!viewRef) return;
     let c = cursorNow;
     if (c >= itemCount()) {
@@ -663,6 +676,9 @@ function createVirtual<T>(
     }
     slice.slice = noItems;
     viewRef.selected = computeSlice(c, 0).selected;
+  };
+  s.createEffect(items, () => {
+    s.untrack(windowForItems);
   });
 
   // Clears layoutPending: the row's flex pass has run since the window

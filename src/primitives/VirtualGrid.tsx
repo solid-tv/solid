@@ -3,7 +3,6 @@ import * as lng from '@solidtv/solid';
 import * as lngp from '@solidtv/solid/primitives';
 import { RecycledList } from './utils/RecycledList.js';
 import * as utils from '../utils.js';
-import { createEffectOn } from './utils/createEffectOn.js';
 // Imported directly, not via lngp: this call runs at module init, and the
 // barrel's withScrolling binding is not yet initialized when the barrel is
 // the import entry (circular init — index.ts re-exports withScrolling after
@@ -249,9 +248,19 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>): s.Element {
     s.untrack(() => updateSelected([index]));
   }
 
-  createEffectOn([() => props.selected, items], updateSelected);
+  // The effects below take their dependencies from the compute and do their
+  // work untracked: an effect function may not read a signal without saying
+  // so (Solid warns in development).
+  s.createEffect(
+    () => [props.selected, items()] as [number | undefined, unknown],
+    (input) => {
+      s.untrack(() => updateSelected(input));
+    },
+  );
 
-  createEffectOn<readonly T[], number | undefined>(items, (gridItems, _prevGridItems, prevSize) => {
+  // What it returns is the list's size, handed to its next run: undefined
+  // before the first one, and after one with no view yet.
+  const itemsChanged = (gridItems: readonly T[], prevSize: number | undefined): number | undefined => {
     if (!viewRef) return;
 
     if (cachedSelected !== undefined) {
@@ -275,7 +284,16 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>): s.Element {
     }
 
     return gridItems.length;
-  }, { defer: true });
+  };
+  let prevSize: number | undefined;
+  s.createEffect(
+    items,
+    (gridItems) => {
+      prevSize = s.untrack(() => itemsChanged(gridItems, prevSize));
+    },
+    // Not for the first list: the window is seeded where the grid is made.
+    { defer: true },
+  );
 
 
   // Clears layoutPending: the grid's flex pass has run since the window

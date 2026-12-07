@@ -139,7 +139,7 @@ Besides `rendererOptions`, the `Config` object exposes several properties specif
 - **debug**: `boolean` (Default: `false`)
   Enables general debug logging.
 - **focusDebug**: `boolean` (Default: `false`)
-  Logs focus management events to help debug spatial navigation.
+  Logs focus management events to help debug spatial navigation. Development builds only.
 - **keyDebug**: `boolean` (Default: `false`)
   Logs all key input events.
 - **animationsEnabled**: `boolean` (Default: `true`)

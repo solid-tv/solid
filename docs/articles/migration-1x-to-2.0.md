@@ -377,6 +377,9 @@ Beyond Solid itself:
   The DOM renderer now reports `idle` as the WebGL renderer does, so the
   queue, and `eagerLoad` with it, runs on a DOM build too: before, it never
   started there.
+- **`Config.focusDebug` and `Virtual`'s `debugInfo` are for development
+  builds.** A production build no longer carries the focus outline styles or
+  the log, as it already carried no `keyDebug` or `focusHistoryDebug` output.
 - **`useMouse` hovers at once, then at most once per `throttleBy`.** A move
   after the pointer has rested is handled immediately, where every other one
   used to wait `throttleBy` first, and nothing is hovered until the pointer

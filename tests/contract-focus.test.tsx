@@ -15,8 +15,6 @@ import {
 import { activeElement, focusPath, Row } from '@solidtv/solid/primitives';
 import { flush, mount, recorder } from './contract-focus-helpers.js';
 import { renderer } from './setup.js';
-// Solid 1.x's createEffect(on(deps, fn, { defer })), which 2.0 removed.
-import { createEffectOn } from '../src/primitives/utils/createEffectOn.js';
 
 // useFocusManager rebinds Config.setActiveElement on every mount; put back
 // whatever the worker had before this file ran.
@@ -264,9 +262,11 @@ v.describe('contract: onFocus / onBlur / onFocusChanged order', () => {
       const log: string[] = [];
       const n = {} as Record<'A' | 'B', ElementNode>;
       const { dispose } = await mount(() => {
-        createEffectOn(
-          [a, b],
-          ([x, y]: number[]) => log.push(`effect ${x},${y}`),
+        createEffect(
+          () => [a(), b()],
+          ([x, y]) => {
+            log.push(`effect ${x},${y}`);
+          },
           { defer: true },
         );
         return (
@@ -423,9 +423,13 @@ v.describe('contract: activeElement', () => {
       const viaOn: unknown[] = [];
       const viaEffect: unknown[] = [];
       const disposeRoot = createRoot((d) => {
-        createEffectOn(activeElement, (elm) => viaOn.push(elm), {
-          defer: true,
-        });
+        createEffect(
+          activeElement,
+          (elm) => {
+            viaOn.push(elm);
+          },
+          { defer: true },
+        );
         createEffect(activeElement, (elm) => {
           viaEffect.push(elm);
         });
@@ -495,7 +499,13 @@ v.describe('contract: focusPath', () => {
     const { n, dispose } = await mountTree();
     const leaves: unknown[] = [];
     const disposeRoot = createRoot((d) => {
-      createEffectOn(focusPath, (fp) => leaves.push(fp[0]), { defer: true });
+      createEffect(
+        focusPath,
+        (fp) => {
+          leaves.push(fp[0]);
+        },
+        { defer: true },
+      );
       return d;
     });
     await focus(n.B);

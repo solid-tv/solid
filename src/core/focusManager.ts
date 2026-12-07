@@ -355,7 +355,7 @@ const buildFocusPath = (
   }
 
   const newFp = fp.slice();
-  if (Config.focusDebug) {
+  if (isDev && Config.focusDebug) {
     addFocusDebug(prevFp, newFp);
   }
 

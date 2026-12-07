@@ -45,7 +45,7 @@ Run a single test file: `npx vitest tests/flex.spec.ts`
 ### Entry Points (package exports)
 
 - `@solidtv/solid` — main: `<view>`/`<text>` intrinsic elements, renderer, core node types
-- `@solidtv/solid/primitives` — layout components (Row, Column, Grid, Virtual, VirtualGrid), focus utilities, announcer, router helpers, Lazy/KeepAlive/Preserve
+- `@solidtv/solid/primitives` — layout components (Row, Column, Grid, Virtual, VirtualGrid), focus utilities, announcer, router helpers, Lazy/KeepAlive
 - `@solidtv/solid/devtools` — devtools integration
 - `@solidtv/solid/shaders` — shader exports
 

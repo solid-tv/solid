@@ -97,4 +97,4 @@ Config.focusDebug = true;
 Config.rendererOptions.inspector = Inspector;
 ```
 
-To enable focus debugging. This will add a border around the activeElement and additional borders up the focusPath. You'll also need to be using the useFocusManager.
+To enable focus debugging. This will add a border around the activeElement and additional borders up the focusPath. You'll also need to be using the useFocusManager. It works in development builds only: a production build leaves the focus debugging code out.
