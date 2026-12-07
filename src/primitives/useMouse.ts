@@ -509,23 +509,23 @@ export function useMouse<TApp extends ElementNode = ElementNode>(
     previousElement = activeElm;
   };
 
-  // When the pointer's moves come to a hover. As it was with
-  // @solid-primitives' createScheduled over a throttle, state for state:
-  //  - a window is open (`hoverTimer`): moves only record the position, and
-  //    the window's end hovers at the last one;
-  //  - a window has just ended (`hoverAtOnce`): the next move hovers at once;
-  //  - otherwise the next move opens a window of `throttleBy` ms.
-  // The first window opens here, so the first hover comes `throttleBy` ms
-  // from now, wherever the pointer then is (the origin, if it has not moved).
-  let pointerX = 0;
-  let pointerY = 0;
-  let hoverAtOnce = false;
+  // When the pointer's moves come to a hover: at most once per `throttleBy`
+  // ms. A move after the pointer has rested is hovered at once and opens a
+  // window of `throttleBy` ms; the moves inside a window only record the
+  // position, and its end hovers at the last one (opening the next window)
+  // if there was one. Nothing is hovered before the pointer first moves.
+  let pointerX = NaN; // not yet known: the first move is one from anywhere
+  let pointerY = NaN;
+  let movedInWindow = false;
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
 
   const endHoverWindow = (): void => {
     hoverTimer = undefined;
-    hoverAtOnce = true;
-    hover();
+    if (movedInWindow) {
+      movedInWindow = false;
+      hover();
+      hoverTimer = setTimeout(endHoverWindow, throttleBy);
+    }
   };
 
   const pointerAt = (x: number, y: number): void => {
@@ -535,14 +535,11 @@ export function useMouse<TApp extends ElementNode = ElementNode>(
     pointerX = x;
     pointerY = y;
     if (hoverTimer !== undefined) {
+      movedInWindow = true;
       return;
     }
-    if (hoverAtOnce) {
-      hoverAtOnce = false;
-      hover();
-    } else {
-      hoverTimer = setTimeout(endHoverWindow, throttleBy);
-    }
+    hover();
+    hoverTimer = setTimeout(endHoverWindow, throttleBy);
   };
 
   // The mouse reports page coordinates, a touch its client ones (as
@@ -564,7 +561,6 @@ export function useMouse<TApp extends ElementNode = ElementNode>(
   window.addEventListener('dragover', handleMouseMove, PASSIVE);
   window.addEventListener('touchstart', handleTouch, PASSIVE);
   window.addEventListener('touchmove', handleTouch, PASSIVE);
-  hoverTimer = setTimeout(endHoverWindow, throttleBy);
 
   if (owner) {
     onCleanup(() => {

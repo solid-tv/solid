@@ -721,8 +721,9 @@ v.describe('useMouse respectClipping', () => {
 });
 
 // How the pointer is followed: its position is read from mousemove and from a
-// touch, the moves inside one `throttleBy` window come to one hover at the
-// last position, and nothing listens once the owner is gone.
+// touch. A move is hovered at once when the pointer has rested, the moves
+// that follow within `throttleBy` come to one hover at the last position,
+// and nothing is hovered before the pointer moves or once the owner is gone.
 v.describe('useMouse pointer tracking', () => {
   const dispatchTouchStart = (x: number, y: number) => {
     const event = new Event('touchstart', { bubbles: true });
@@ -770,8 +771,8 @@ v.describe('useMouse pointer tracking', () => {
       return root;
     });
 
-    // Whether the first move of a burst is hovered at once or with the
-    // window depends on what came before it; the moves after it never are.
+    // The first move of a burst is hovered at once and opens the window; the
+    // moves inside it are not, but for the last.
     await wait(150);
     dispatchMouseMove(900, 900); // over neither
     await wait(20);
@@ -783,6 +784,67 @@ v.describe('useMouse pointer tracking', () => {
     v.assert.equal(onFocusA.mock.calls.length, 0, 'a was passed over');
     v.assert.equal(onFocusB.mock.calls.length, 1);
     v.assert.equal(lng.activeElement(), refs.b);
+    dispose();
+  });
+
+  v.test('the first move is hovered at once', async () => {
+    const refs: { app?: lng.ElementNode; a?: lng.ElementNode; b?: lng.ElementNode } = {};
+
+    const dispose = renderer.render(() => {
+      const root = twoButtons(refs, () => {}, () => {});
+      useMouse(refs.app, 300);
+      return root;
+    });
+
+    // Long before one `throttleBy` has passed since useMouse was called.
+    await wait(20);
+    dispatchMouseMove(150, 150); // over a
+    await wait(40);
+
+    v.assert.equal(lng.activeElement(), refs.a);
+    dispose();
+  });
+
+  v.test('a move after the pointer has rested is hovered at once again', async () => {
+    const refs: { app?: lng.ElementNode; a?: lng.ElementNode; b?: lng.ElementNode } = {};
+
+    const dispose = renderer.render(() => {
+      const root = twoButtons(refs, () => {}, () => {});
+      useMouse(refs.app, 100);
+      return root;
+    });
+
+    await wait(20);
+    dispatchMouseMove(150, 150); // over a
+    await wait(40);
+    v.assert.equal(lng.activeElement(), refs.a);
+
+    // The window the first move opened has closed, with no move in it.
+    await wait(250);
+    dispatchMouseMove(450, 150); // over b
+    await wait(40);
+    v.assert.equal(lng.activeElement(), refs.b);
+    dispose();
+  });
+
+  v.test('nothing is hovered until the pointer moves', async () => {
+    let app!: lng.ElementNode;
+    const onFocus = v.vi.fn();
+
+    // Focusable, and over the origin: where a pointer that has not moved
+    // would be taken to be.
+    const dispose = renderer.render(() => {
+      const root = (
+        <view ref={app} width={1920} height={1080}>
+          <view x={0} y={0} width={200} height={200} onFocus={onFocus} />
+        </view>
+      );
+      useMouse(app, 20);
+      return root;
+    });
+
+    await wait(150);
+    v.assert.equal(onFocus.mock.calls.length, 0);
     dispose();
   });
 

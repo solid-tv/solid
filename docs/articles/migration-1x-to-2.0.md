@@ -377,6 +377,11 @@ Beyond Solid itself:
   The DOM renderer now reports `idle` as the WebGL renderer does, so the
   queue, and `eagerLoad` with it, runs on a DOM build too: before, it never
   started there.
+- **`useMouse` hovers at once, then at most once per `throttleBy`.** A move
+  after the pointer has rested is handled immediately, where every other one
+  used to wait `throttleBy` first, and nothing is hovered until the pointer
+  first moves: before, the element at the top left corner could take the
+  focus `throttleBy` ms after `useMouse` was called.
 - **`MarqueeText` makes its two scrolling copies only for a text that was
   cut.** A focused text that fits its clip gets no extra nodes, and a text
   within 10px of the clip's width no longer scrolls. The marquee's own props
