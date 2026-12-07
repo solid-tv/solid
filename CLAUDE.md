@@ -40,7 +40,7 @@ Run a single test file: `npx vitest tests/flex.spec.ts`
 ### Build-Time Globals
 
 - `SOLIDTV_DISABLE_SHADERS` — disables shader processing
-- `__DEV__` — development mode flag
+- `__DEV__` — `@solidtv/renderer`'s development flag (inspector on by default, `?` for a missing glyph, assertions). This package's source does not read it: its own `isDev` is `import.meta.env.DEV` (`src/core/env.ts`). Apps, tests and the bench still define it, for the renderer.
 
 ### Entry Points (package exports)
 
