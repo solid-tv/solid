@@ -1318,7 +1318,12 @@ function isFontLoaded(node: DOMText): boolean {
 }
 
 function updateDOMTextMeasurements() {
-  textNodesToMeasure.forEach((node) => updateDOMTextSize(node));
+  textNodesToMeasure.forEach((node) => {
+    // Queued and destroyed since (a write to a text going with its page).
+    if (node.destroyed === false) {
+      updateDOMTextSize(node);
+    }
+  });
   textNodesToMeasure.clear();
 }
 
@@ -1563,10 +1568,21 @@ export class DOMNode extends EventEmitter implements IRendererNode {
     this.div.parentNode?.removeChild(this.div);
   }
 
-  // Like CoreNode, destroying a node marks its whole subtree destroyed.
-  private markDestroyed() {
+  // Like CoreNode, destroying a node marks its whole subtree destroyed. Only
+  // the root of what is removed has destroy() called on it, so what is kept
+  // per node is let go of here (DOMText overrides it).
+  protected markDestroyed() {
     this.destroyed = true;
     if (this.blobUrls !== null) releaseBlobUrls(this, true);
+    // An animation left running on it (a looping one never stopped) would go
+    // on writing to a node that is gone, hold it, and keep the renderer from
+    // ever going idle. From the end: stop() takes the task out of the list.
+    for (let i = animationTasks.length - 1; i >= 0; i--) {
+      const task = animationTasks[i]!;
+      if (task.node === this) {
+        task.stop();
+      }
+    }
     for (const child of this.children) {
       child.markDestroyed();
     }
@@ -2126,10 +2142,13 @@ class DOMText extends DOMNode {
     scheduleUpdateDOMTextMeasurement(this);
   }
 
-  override destroy(): void {
+  // Not destroy(): a text removed with an ancestor never has that called,
+  // and would stay in both lists, with its element and the detached page it
+  // is in, for good.
+  protected override markDestroyed(): void {
     textNodesToMeasure.delete(this);
     containTextNodes.delete(this);
-    super.destroy();
+    super.markDestroyed();
   }
 
   /**
