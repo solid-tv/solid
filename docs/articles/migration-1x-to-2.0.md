@@ -22,7 +22,7 @@ reach application code. This guide covers what you have to change.
 7. Rebuild your router — routes are data now, not `<Route>` components
 8. Repoint JSX types at `@solidtv/solid`
 9. Replace `/* @once */` and `use:` directives, which the compiler no longer has
-10. Give signals written from key handlers `ownedWrite`
+10. Give signals written from key handlers or a component body `ownedWrite`
 
 ---
 
@@ -66,6 +66,21 @@ A Babel plugin such as SolidTV's `devtools/jsx-locator` goes in the plugin's
 `babel` option (`babel: { plugins: [jsxLocator] }`) and needs `@babel/core`
 installed in the app.
 
+`vite-plugin-solid` set Vitest's `environment` to `jsdom` when you had not.
+`@solidjs/vite-plugin` does not, so tests that relied on it fail with
+`ReferenceError: window is not defined`. Set it in your Vitest config:
+
+```ts
+test: { environment: 'jsdom' },
+```
+
+SolidTV 2.0 no longer depends on any `@solid-primitives/*` package: 1.x
+brought in `event-listener`, `list`, `mouse` and `scheduled`. An app that
+imports one needs it in its own `package.json`, at its Solid 2.0 release, and
+a new major can change behaviour. `@solid-primitives/list` 1.0, for one, keys
+`<List>` by value and hands its callback a plain item; `<List recycle>` gives
+the item and index accessors that 0.1 gave.
+
 ## 2. Component renames
 
 Solid renamed most control-flow components, and SolidTV re-exports them under
@@ -103,6 +118,14 @@ That relied on 1.x Suspense internals — in 2.0 the children do not exist until
 the suspending read resolves, so the off-screen slot was removed rather than
 faked.
 
+Import `Loading` from `@solidtv/solid` or `@solidtv/solid/primitives`, not
+from `solid-js`. It is the one flow component that is not Solid's own: when a
+boundary goes back to its fallback, Solid takes the content out of the tree
+and puts the same nodes back afterwards, and SolidTV destroys a node that is
+removed. SolidTV's `Loading` keeps its content for that time. With Solid's
+own the content comes back blank, and a dev build warns that a destroyed
+node was inserted again.
+
 ## 3. `createEffect` takes two functions
 
 This is the largest mechanical change. An effect is now a **tracked compute**
@@ -134,6 +157,9 @@ Cleanup moved too — return it from the effect instead of calling `onCleanup`:
   );
 ```
 
+`on(deps, fn, { defer: true })` keeps its option, as the third argument:
+`createEffect(compute, effect, { defer: true })` skips the first run.
+
 Three rules about what an effect may do, each an error in a dev build:
 
 - **A render effect's callback cannot write a signal** (`createRenderEffect`'s
@@ -146,6 +172,11 @@ Three rules about what an effect may do, each an error in a dev build:
   is not tracked there. Read it in the compute, or wrap a deliberate one-time
   read in `untrack`. The same warning covers a reactive prop read directly in
   a component body.
+
+An error thrown inside the reactive system and not caught halts it: Solid
+logs `[REACTIVITY_HALTED]` and applies no update after that. When a page
+stops responding part-way through a migration, the first error in the
+console is the one to fix.
 
 `createTrackedEffect`, the single-function form, exists but is deprecated in
 Solid 2.0: prefer the split. Inside it you cannot call `onCleanup` or create
@@ -223,11 +254,51 @@ Two more silent changes to signals:
 | `mergeProps`                                                                         | `merge`                                                         |
 | `splitProps`                                                                         | `omit`                                                          |
 | `unwrap`                                                                             | `snapshot`                                                      |
-| `onMount`                                                                            | `onSettled`                                                     |
+| `onMount`                                                                            | `onSettled`, which is not a plain rename (below)                |
+| `createRoot(fn, owner)`                                                              | `runWithOwner(owner, () => createRoot(fn))` (below)             |
 | `produce`, `createMutable`                                                           | store setters mutate a draft directly                           |
 | `createSelector`, `createDeferred`, `startTransition`, `useTransition`, `catchError` | see Solid's migration guide                                     |
 | `/*@once*/`                                                                          | compute the value before the JSX and pass it by name (below)    |
 | `use:` directives                                                                    | a `ref` callback: `ref={(el) => myDirective(el, () => value)}`  |
+
+### `onSettled` is not `onMount`
+
+A value the callback returns is taken as its cleanup. `onMount(() =>
+setReady(true))` renamed as it stands returns the setter's result: TypeScript
+rejects it (`Type 'boolean' is not assignable to type 'void | (() => void)'`),
+and from JavaScript a dev build throws `onSettled callback returned an
+invalid cleanup value`. Give the callback a body:
+
+```diff
+- onMount(() => setReady(true));
++ onSettled(() => {
++   setReady(true);
++ });
+```
+
+Inside the callback, `onCleanup` throws `[CLEANUP_IN_FORBIDDEN_SCOPE]` —
+return the cleanup instead — and creating a memo, an effect or a root throws
+`[PRIMITIVE_IN_FORBIDDEN_SCOPE]`: create those in the component body. A
+signal written there needs no `ownedWrite`.
+
+### `createRoot` takes no owner
+
+The second argument of `createRoot` is now an options object. An owner passed
+there is ignored without an error — TypeScript objects only when the value
+can be `null`, as `getOwner()`'s can — and the root belongs to whatever is
+running when it is made, and is disposed with it. A 1.x root outlived its
+creator unless you disposed it. Say which you want:
+
+```diff
+- createRoot(fn, owner);
++ runWithOwner(owner, () => createRoot(fn)); // disposed with `owner`
++ runWithOwner(null, () => createRoot(fn)); // lives until you dispose it
+```
+
+Called from a component or a computation below `owner`, the first form warns
+`[RUN_WITH_ANCESTOR_OWNER]` in a dev build. Solid's advice is to make a scope
+for such work up front, `const scope = createRoot(() => getOwner())`, and run
+it under that.
 
 ### Async data
 
@@ -244,14 +315,36 @@ result suspends to the nearest `<Loading>` boundary:
 ```
 
 A pending read inside an effect's compute does not show the fallback: the
-effect waits and runs once with the value. For the 1.x resource behaviour of
-`undefined` while loading, with no boundary involved, write a signal from an
-effect:
+effect waits and runs once with the value.
+
+The resource's `refetch()` is `refresh(data)`. It does not bring the fallback
+back: the content stays on screen until the new value arrives. Two things to
+know on SolidTV:
+
+- **`refresh()` throws in a key handler** in a dev build
+  (`[REACTIVE_WRITE_IN_OWNED_SCOPE]`), for the reason given in section 7, and
+  it has no `ownedWrite` to opt in with. Call it as
+  `runWithOwner(null, () => refresh(data))`, or have the compute read a
+  signal and write that signal instead.
+- **To show the fallback again, give `<Loading>` an `on` value** that changes
+  with the request: `<Loading on={userId()} fallback={...}>`. Use SolidTV's
+  `Loading` for this (section 2): the content is out of the tree while the
+  fallback shows, and Solid's own would hand it back destroyed.
+
+For the 1.x resource behaviour of `undefined` while loading, with no boundary
+involved, write a signal from an effect. The cleanup drops a response that a
+newer request has overtaken, and the setter is the resource's `mutate`:
 
 ```ts
 const [user, setUser] = createSignal<User>();
 createEffect(userId, (id) => {
-  fetchUser(id).then(setUser);
+  let current = true;
+  fetchUser(id).then((u) => {
+    if (current) setUser(u);
+  });
+  return () => {
+    current = false;
+  };
 });
 ```
 
@@ -303,18 +396,40 @@ props unchanged:
 + <MyContext value={value}>{props.children}</MyContext>
 ```
 
-## 6. Refs are no longer owned
+## 6. Keep lifecycle out of refs
 
-`getOwner()` returns `null` inside a `ref` callback, so `onCleanup()` there
-**silently stops working**. Move that lifecycle to `onSettled` or to the
-component body.
+A `ref` callback runs like a render effect's callback. In a dev build,
+`onCleanup` inside one throws `[CLEANUP_IN_FORBIDDEN_SCOPE]`, and creating a
+memo, an effect or a root there throws `[PRIMITIVE_IN_EFFECT_CALLBACK]`.
+`runWithOwner` with the component's owner does not get around the second: the
+ref already runs under that owner.
 
-## 7. Writing signals from key handlers
+Keep the ref to storing the node — in a variable, or in a signal, which a ref
+may write without `ownedWrite` — and do the rest in the component body or in
+`onSettled`:
+
+```diff
++ let node!: ElementNode;
++ onSettled(() => {
++   const stop = observe(node);
++   return stop;
++ });
+  <view
+-   ref={(el) => {
+-     const stop = observe(el);
+-     onCleanup(stop);
+-   }}
++   ref={node}
+  />
+```
+
+## 7. Writing signals from key handlers and component bodies
 
 In a dev build Solid 2.0 rejects a write to reactive state from inside an
 owned scope with `[REACTIVE_WRITE_IN_OWNED_SCOPE]`. SolidTV's focus manager
-runs key handlers (`onEnter`, `onLeft`, `onSelectedChanged` during
-navigation, and the rest) inside the owner `useFocusManager` was called in,
+runs key handlers (`onEnter`, `onLeft`, `onSelectedChanged` and
+`onEndReached` during navigation, and the rest) inside the owner
+`useFocusManager` was called in,
 and `useMouse` does the same for clicks. So a signal your handler writes
 needs the opt-in, or the error is thrown inside the key listener and the
 press does nothing:
@@ -324,6 +439,11 @@ const [count, setCount] = createSignal(0, { ownedWrite: true });
 
 <view onEnter={() => setCount((c) => c + 1)} />;
 ```
+
+The same check covers a write made while a component body runs, which 1.x
+allowed: a page that sets a shared background signal as it is created, for
+instance. Opt that signal in as well, or move the write into `onSettled`,
+where it needs nothing.
 
 Production builds do not make the check. `onFocus`, `onBlur`, `onCreate`,
 `onRender`, `onRemove`, `onDestroy` and `onLayout` run outside an owner and
@@ -348,6 +468,11 @@ note it shadows the DOM `Element` global.
 
 No change is needed to `jsxImportSource: "@solidtv/solid"` in your tsconfig.
 
+One more type change, from section 4: a signal's value type now leaves out
+functions, since a function is a compute. In generic code `createSignal(value)`
+with `value: T` therefore no longer type-checks. Say so in the cast:
+`createSignal(value as Exclude<T, Function>)`.
+
 ## SolidTV-specific changes
 
 Beyond Solid itself:
@@ -369,6 +494,10 @@ Beyond Solid itself:
   ([DOM Renderer](/articles/domrenderer.md)); a WebGL build sets nothing and
   no longer contains the DOM renderer, and a DOM build no longer contains
   the WebGL one. One bundle cannot switch between the two at run time.
+  Guard your own `renderer.registerShaderType(...)` calls with
+  `if (!DOM_RENDERING)`: the DOM renderer has no such method, and an
+  unguarded call throws in a DOM build. What the app itself imports from
+  `@solidtv/renderer` can also stay in a DOM bundle.
 - **The task queue runs one task per `Config.taskDelay`.** `scheduleTask`
   used to start a timer for every call, so tasks ran in bursts, and one whose
   timer was already running ran even after a key press paused the queue. A
@@ -424,9 +553,28 @@ for Chrome 38.
 + render(() => <Router>{(props) => <App>{props.children}</App>}</Router>);
 ```
 
+`root` becomes the render-prop child, as above. `<Route>` nesting becomes a
+route's `children` array, and a route still needs no `component`: one without
+it only groups its children.
+
 `forceProxy` and `queryParams` are unchanged and still control the Proxy-free
 path. `hashParser`, `bindEvent`, `SUPPORTS_PROXY`, `createMemoWithoutProxy`,
 and `collectDynamicParams` are all still exported.
+
+### `<Navigate>` is gone
+
+Solid Router 2.0 has no `<Navigate>` component. Redirect from a component
+with `useNavigate()`:
+
+```diff
+- <Route path="/" component={() => <Navigate href="/browse" />} />
++ const ToBrowse = () => {
++   useNavigate()('/browse', { replace: true });
++   return null;
++ };
++
++ { path: '/', component: ToBrowse },
+```
 
 ### `KeepAliveRoute` returns a route definition
 

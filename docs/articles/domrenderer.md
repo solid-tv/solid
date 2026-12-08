@@ -38,7 +38,7 @@ module.exports = {
 
 ### What a build contains
 
-A build made with the condition has no WebGL renderer and no shader sources in it. A build made without it has no DOM renderer. To ship both, make two builds.
+A build made with the condition takes no WebGL renderer and no shader sources from SolidTV. A build made without it has no DOM renderer. To ship both, make two builds. What the app itself imports from `@solidtv/renderer` can still end up in a DOM build.
 
 `DOM_RENDERING` from `@solidtv/solid` (or `isDomRendererActive()`) tells application code which of the two it was built for:
 

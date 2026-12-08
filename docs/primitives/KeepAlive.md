@@ -4,30 +4,31 @@ The `KeepAlive` and `KeepAliveRoute` components provide a mechanism to cache com
 
 ## Usage
 
-The primary way to use this feature is with `KeepAliveRoute`, which is a wrapper around the standard `@solidjs/router` `Route` component. It automatically handles caching the route's component.
+The primary way to use this feature is with `KeepAliveRoute`, which returns a route definition for the router's `routes` array. It automatically handles caching the route's component.
 
 ### Caching a Route
 
 By using `KeepAliveRoute`, you can ensure that when a user navigates back to a previously visited route, it will be displayed in the exact same state as they left it.
 
 ```jsx
-import { KeepAliveRoute } from '@solidtv/solid';
+import {
+  createHashRouter,
+  KeepAliveRoute,
+} from '@solidtv/solid/primitives/router';
 import { Browse, browsePreload } from './pages/Browse';
 
-const AppRoutes = () => {
-  return (
-    <Router>
-      {/* The Browse page will be kept in memory */}
-      <KeepAliveRoute
-        id="browse"
-        path="browse/:filter"
-        component={Browse}
-        preload={browsePreload}
-      />
-      {/* Other routes */}
-    </Router>
-  );
-};
+const Router = createHashRouter({
+  routes: [
+    // The Browse page will be kept in memory
+    KeepAliveRoute({
+      id: 'browse',
+      path: 'browse/:filter',
+      component: Browse,
+      preload: browsePreload,
+    }),
+    // Other routes
+  ],
+});
 ```
 
 In the example above, the `Browse` component's state will be preserved. When you navigate away and then back to a `/browse/...` URL, the page will render instantly from the cache, showing exactly what was there before.
@@ -42,12 +43,15 @@ To prevent background effects from running when the page is inactive, `KeepAlive
 import { createEffect } from 'solid-js';
 
 const Browse = (props) => {
-  createEffect(() => {
-    // Return early to prevent the effect from running in the background when cached
-    if (!props.isAlive()) return;
+  createEffect(
+    () => props.isAlive(),
+    (alive) => {
+      // Return early to prevent the effect from running in the background when cached
+      if (!alive) return;
 
-    console.log('Page is active and visible!');
-  });
+      console.log('Page is active and visible!');
+    },
+  );
 
   return <view>...</view>;
 };
@@ -81,7 +85,7 @@ Note that the createMemo will be recalculated when you navigate away as params w
 You can manually remove a cached component using the `removeKeepAlive` function. This allows you to clear the cache for a specific route or component programmatically.
 
 ```js
-import { removeKeepAlive } from '@solidtv/solid';
+import { removeKeepAlive } from '@solidtv/solid/primitives/router';
 
 // Remove the cached component with the id 'browse'
 removeKeepAlive('browse');
@@ -89,16 +93,16 @@ removeKeepAlive('browse');
 
 ## API
 
-### `<KeepAliveRoute>`
+### `KeepAliveRoute(options)`
 
-A wrapper around `@solidjs/router`'s `<Route>` that caches the rendered component.
+Returns a `@solidjs/router` route definition that caches the rendered component. Place it in a `routes` array.
 
-| prop            | type                        | description                                                                                              |
+| option          | type                        | description                                                                                              |
 | --------------- | --------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `id`            | `string`                    | **Required.** A unique identifier for the cached route.                                                  |
-| `path`          | `string`                    | The path for the route, same as `<Route>`.                                                               |
-| `component`     | `Component`                 | The component to render for the route, same as `<Route>`.                                                |
-| `preload`       | `RoutePreloadFunc`          | The preload function for the route, same as `<Route>`.                                                   |
+| `id`            | `string`                    | A unique identifier for the cached route. Defaults to `path`.                                            |
+| `path`          | `string`                    | The path for the route, as in a route definition.                                                        |
+| `component`     | `Component`                 | The component to render for the route, as in a route definition.                                         |
+| `preload`       | `RoutePreloadFunc`          | The preload function for the route, as in a route definition.                                            |
 | `shouldDispose` | `(key: string) => boolean`  | A function that is called to determine if a cached route should be disposed and recreated on next visit. |
 | `onRemove`      | `ElementNode['onRemove']`   | Custom `onRemove` transition for the wrapper view. Defaults to `alpha = 0`.                              |
 | `onRender`      | `ElementNode['onRender']`   | Custom `onRender` transition for the wrapper view. Defaults to `alpha = 1`.                              |
