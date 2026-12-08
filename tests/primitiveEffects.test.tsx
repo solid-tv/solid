@@ -236,6 +236,41 @@ v.describe('MarqueeText', () => {
     v.expect(heard).toEqual([{ truncated: false }]);
     dispose();
   });
+
+  // Scrolling asked only whether the text was wider than the clip less its
+  // margin. A clip narrower than the margin made that true of a text not
+  // measured yet, whose copies did not exist: a Marquee with no width starts
+  // from 0 until it is laid out.
+  v.test('mounted already on with a clip narrower than the margin, it waits for the text to be measured', () => {
+    let box!: lng.ElementNode;
+    let dispose!: () => void;
+    v.expect(() => {
+      dispose = renderer.render(() => (
+        <view ref={box}>
+          <MarqueeText clipWidth={0} marquee={true}>
+            A text
+          </MarqueeText>
+        </view>
+      )) as unknown as () => void;
+      s.flush();
+    }).not.toThrow();
+    // Not measured: nothing scrolls, and the contained text shows.
+    v.expect(box.children.length).toBe(1);
+    const contained = box.children[0] as lng.ElementNode;
+    v.expect(contained.hidden).toBe(false);
+
+    // The renderer cut it: the copies are made, and scroll once measured.
+    loaded(contained, true);
+    s.flush();
+    v.expect(box.children.length).toBe(3);
+    const first = box.children[0] as lng.ElementNode;
+    first.width = 300;
+    first.onEvent!.loaded!.call(first, first, {} as never);
+    s.flush();
+    v.expect(contained.hidden).toBe(true);
+    v.expect(first.hidden).toBe(false);
+    dispose();
+  });
 });
 
 v.describe('Visible', () => {

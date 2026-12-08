@@ -65,7 +65,9 @@ export function MarqueeText(props: MarqueeTextProps) {
   // it (`truncated`), or it has no width to be cut to and cannot tell.
   const [mayOverflow, setMayOverflow] = s.createSignal(false)
 
-  const shouldScroll = s.createMemo(() => props.marquee && textWidth() > props.clipWidth - SAFETY_MARGIN)
+  // Never a text not measured yet (width 0), whose copies may not exist: a
+  // clip narrower than the margin would say that one is wider.
+  const shouldScroll = s.createMemo(() => props.marquee && textWidth() > Math.max(0, props.clipWidth - SAFETY_MARGIN))
 
   // The two copies that scroll are made the first time the text is focused
   // while it may overflow, and kept from then on. A text that fits never has
