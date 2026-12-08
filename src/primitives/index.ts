@@ -14,10 +14,10 @@ export * from './Row.jsx';
 export * from './Grid.jsx';
 export * from './FPSCounter.jsx';
 export * from './FadeInOut.jsx';
-// Solid's own, as the main entry exports it. In 1.x this was a wrapper that
-// mounted the children off screen while they loaded, to warm their textures;
-// in Solid 2.0 the children do not exist until the read they wait for resolves.
-export { Loading } from 'solid-js';
+// The main entry's. In 1.x this was a wrapper that mounted the children off
+// screen while they loaded, to warm their textures; in Solid 2.0 the children
+// do not exist until the read they wait for resolves.
+export { Loading } from '../Loading.js';
 export * from './Marquee.jsx';
 export * from './createFocusStack.jsx';
 export * from './useHold.js';

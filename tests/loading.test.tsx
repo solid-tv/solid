@@ -279,3 +279,209 @@ v.describe('Loading', () => {
     v.vi.unstubAllGlobals();
   });
 });
+
+// Solid takes the content of a boundary out of the tree while its fallback
+// shows again and puts the same nodes back afterwards. A node that is
+// removed is destroyed a microtask later, so the content came back with no
+// renderer node behind it.
+v.describe('Loading that shows its fallback again', () => {
+  const tick = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const settle = async () => {
+    await tick(20);
+    s.flush();
+    await waitForUpdate();
+  };
+  // The content waits on `key`, and so does the boundary's `on`: a change
+  // of key brings the fallback back until the new value is in.
+  const keyed = () => {
+    const [key, setKey] = s.createSignal(0);
+    const data = s.createMemo(async () => {
+      const k = key();
+      await tick(5);
+      return k;
+    });
+    return { key, setKey, data };
+  };
+
+  v.test('the content comes back as it was', async () => {
+    const { key, setKey, data } = keyed();
+    let root!: lng.ElementNode;
+    let content!: lng.ElementNode;
+    const dispose = renderer.render(() => (
+      <view ref={root}>
+        <Loading on={key()} fallback={<text>loading</text>}>
+          <view ref={content} width={100 + data()} />
+        </Loading>
+      </view>
+    )) as unknown as () => void;
+    await settle();
+    v.expect(root.children).toEqual([content]);
+
+    setKey(1);
+    s.flush();
+    await waitForUpdate();
+    v.expect(textOf(root)).toBe('loading');
+
+    await settle();
+    v.expect(root.children).toEqual([content]);
+    v.expect(content.width).toBe(101);
+    v.expect(content.destroyed).toBeFalsy();
+
+    dispose();
+  });
+
+  // Keeping the content must not leak it: what Solid's removal no longer
+  // destroys, the boundary has to.
+  v.test(
+    'content that is out when the boundary goes is destroyed',
+    async () => {
+      const { key, setKey, data } = keyed();
+      const [shown, setShown] = s.createSignal(true);
+      let content!: lng.ElementNode;
+      const dispose = renderer.render(() => (
+        <view>
+          <s.Show when={shown()}>
+            <Loading on={key()} fallback={<text>loading</text>}>
+              <view ref={content} width={100 + data()} />
+            </Loading>
+          </s.Show>
+        </view>
+      )) as unknown as () => void;
+      await settle();
+
+      setKey(1);
+      s.flush();
+      await waitForUpdate();
+      v.expect(content.destroyed).toBeFalsy();
+
+      setShown(false);
+      s.flush();
+      await waitForUpdate();
+      v.expect(content.destroyed).toBe(true);
+
+      dispose();
+    },
+  );
+
+  v.test(
+    'content that is showing when the boundary goes is destroyed',
+    async () => {
+      const { key, data } = keyed();
+      const [shown, setShown] = s.createSignal(true);
+      let content!: lng.ElementNode;
+      const dispose = renderer.render(() => (
+        <view>
+          <s.Show when={shown()}>
+            <Loading on={key()} fallback={<text>loading</text>}>
+              <view ref={content} width={100 + data()} />
+            </Loading>
+          </s.Show>
+        </view>
+      )) as unknown as () => void;
+      await settle();
+      v.expect(content.destroyed).toBeFalsy();
+
+      setShown(false);
+      s.flush();
+      await waitForUpdate();
+      v.expect(content.destroyed).toBe(true);
+
+      dispose();
+    },
+  );
+
+  v.test(
+    'a top node the content drops is destroyed, the rest stays',
+    async () => {
+      const { key, data } = keyed();
+      const [extra, setExtra] = s.createSignal(true);
+      let root!: lng.ElementNode;
+      let content!: lng.ElementNode;
+      let other!: lng.ElementNode;
+      const dispose = renderer.render(() => (
+        <view ref={root}>
+          <Loading on={key()} fallback={<text>loading</text>}>
+            <view ref={content} width={100 + data()} />
+            <s.Show when={extra()}>
+              <view ref={other} />
+            </s.Show>
+          </Loading>
+        </view>
+      )) as unknown as () => void;
+      await settle();
+      v.expect(root.children).toEqual([content, other]);
+
+      setExtra(false);
+      s.flush();
+      await waitForUpdate();
+      v.expect(root.children).toEqual([content]);
+      v.expect(other.destroyed).toBe(true);
+      v.expect(content.destroyed).toBeFalsy();
+
+      dispose();
+    },
+  );
+
+  v.test('a node the app preserves is left to the app', async () => {
+    const { key, data } = keyed();
+    const [shown, setShown] = s.createSignal(true);
+    let content!: lng.ElementNode;
+    const dispose = renderer.render(() => (
+      <view>
+        <s.Show when={shown()}>
+          <Loading on={key()} fallback={<text>loading</text>}>
+            <view ref={content} preserve width={100 + data()} />
+          </Loading>
+        </s.Show>
+      </view>
+    )) as unknown as () => void;
+    await settle();
+
+    setShown(false);
+    s.flush();
+    await waitForUpdate();
+    v.expect(content.destroyed).toBeFalsy();
+
+    content.destroy();
+    dispose();
+  });
+
+  v.test(
+    "both entries export the one that keeps its content, not Solid's own",
+    () => {
+      v.expect(lng.Loading).toBe(Loading);
+      v.expect(Loading).not.toBe(s.Loading);
+    },
+  );
+
+  // Solid's own Loading, or a node the app took out and put back: the node
+  // was destroyed when it was removed, and nothing says so on screen.
+  v.test(
+    'a development build warns when a destroyed node is inserted again',
+    async () => {
+      const { key, setKey, data } = keyed();
+      const warn = v.vi.spyOn(console, 'warn').mockImplementation(() => {});
+      let content!: lng.ElementNode;
+      const dispose = renderer.render(() => (
+        <view>
+          <s.Loading on={key()} fallback={<text>loading</text>}>
+            <view ref={content} width={100 + data()} />
+          </s.Loading>
+        </view>
+      )) as unknown as () => void;
+      await settle();
+      const destroyedWarnings = () =>
+        warn.mock.calls.filter((c) => /destroyed/.test(String(c[0]))).length;
+      v.expect(destroyedWarnings()).toBe(0);
+
+      setKey(1);
+      s.flush();
+      await settle();
+      v.expect(content.destroyed).toBe(true);
+      v.expect(destroyedWarnings()).toBe(1);
+
+      warn.mockRestore();
+      dispose();
+    },
+  );
+});

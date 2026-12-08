@@ -46,6 +46,12 @@ export default {
   insertNode(parent: ElementNode, node: SolidNode, anchor?: SolidNode): void {
     if (isDev) {
       log('INSERT: ', parent, node, anchor);
+      if (node instanceof ElementNode && node.rendered && node.destroyed) {
+        console.warn(
+          '[solid] A node that was removed, and so destroyed, has been inserted again: it will not show. Give it `preserve` to take it out and put it back. For a <Loading> boundary, use Loading from @solidtv/solid, not from solid-js.',
+          node,
+        );
+      }
     }
 
     const prevParent = node.parent;

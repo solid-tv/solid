@@ -15,13 +15,6 @@ export * from './types.js';
 // Solid 2.0 names. `Suspense`, `SuspenseList` and `ErrorBoundary` are now
 // `Loading`, `Reveal` and `Errored`, and `Index` is `<For keyed={false}>`.
 // There are no aliases for the old names.
-export {
-  For,
-  Show,
-  Switch,
-  Match,
-  Loading,
-  Reveal,
-  Errored,
-  Repeat,
-} from 'solid-js';
+export { For, Show, Switch, Match, Reveal, Errored, Repeat } from 'solid-js';
+// Not Solid's own: it keeps its content while the fallback shows again.
+export { Loading } from './Loading.js';
