@@ -142,6 +142,7 @@ v.describe('contract: inline style literals re-created on every render', () => {
       v.expect(first.color).toBe(RED);
 
       setColor(GREEN);
+      s.flush();
       v.expect(node).not.toBe(first);
       v.expect(node.color).toBe(GREEN);
       v.expect(node.alpha).toBe(0.8);
@@ -169,6 +170,7 @@ v.describe('contract: inline style literals re-created on every render', () => {
       ));
       v.expect(node.color).toBe(RED);
       setColor(GREEN);
+      s.flush();
       v.expect(node.color).toBe(RED);
       v.expect(node.style.color).toBe(RED);
       node.states.add('$focus');
@@ -330,6 +332,7 @@ v.describe('contract: combineStyles', () => {
         { alpha: 1 },
       );
       setColor(GREEN);
+      s.flush();
       v.expect(combined.color).toBe(RED);
       v.expect(Object.getOwnPropertyDescriptor(combined, 'color')?.get).toBe(
         undefined,
@@ -377,6 +380,7 @@ v.describe('contract: getter properties inside styles', () => {
       const dispose = renderer.render(() => <view ref={node} style={Style} />);
       v.expect(node.color).toBe(RED);
       setColor(GREEN);
+      s.flush();
       v.expect(node.color).toBe(RED);
       dispose();
     },
@@ -399,6 +403,7 @@ v.describe('contract: getter properties inside styles', () => {
       node.states.add('$focus');
       v.expect(node.color).toBe(BLUE);
       setFocusColor(GREEN);
+      s.flush();
       v.expect(node.color).toBe(BLUE);
       node.states.remove('$focus');
       node.states.add('$focus');
@@ -421,6 +426,7 @@ v.describe('contract: getter properties inside styles', () => {
       const dispose = renderer.render(() => <view ref={node} style={Style} />);
       node.states.add('$focus');
       setColor(GREEN);
+      s.flush();
       node.states.remove('$focus');
       v.expect(node.color).toBe(GREEN);
       dispose();
@@ -485,8 +491,10 @@ v.describe('contract: explicit props override style', () => {
         <view ref={node} style={Style} color={color()} />
       ));
       setColor(WHITE);
+      s.flush();
       v.expect(node.color).toBe(WHITE);
       setColor(BLUE);
+      s.flush();
       v.expect(node.color).toBe(BLUE);
       dispose();
     },

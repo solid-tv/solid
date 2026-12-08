@@ -1,6 +1,6 @@
 {
   "name": "@solidtv/solid",
-  "version": "1.8.1",
+  "version": "2.0.0-1",
   "description": "SolidTV",
   "type": "module",
   "exports": {
@@ -52,6 +52,16 @@
       "default": "./dist/jsx-runtime.d.ts"
     }
   },
+  "imports": {
+    "#backend": {
+      "@solidtv/dom": {
+        "@solidtv/source": "./src/core/backend/dom.ts",
+        "default": "./dist/src/core/backend/dom.js"
+      },
+      "@solidtv/source": "./src/core/backend/webgl.ts",
+      "default": "./dist/src/core/backend/webgl.js"
+    }
+  },
   "sideEffects": false,
   "scripts": {
     "start": "pnpm run watch",
@@ -82,15 +92,14 @@
   "author": "Chris Lorenzo",
   "license": "Apache-2.0",
   "dependencies": {
-    "@solid-primitives/event-listener": "^2.4.5",
-    "@solid-primitives/list": "^0.1.2",
-    "@solid-primitives/mouse": "^2.1.6",
-    "@solid-primitives/scheduled": "^1.5.3"
+    "@solidjs/universal": "^2.0.5"
   },
   "devDependencies": {
     "@lightningtv/vite-hex-transform": "^1.1.0",
     "@solid-devtools/debugger": "^0.28.1",
+    "@solidjs/router": "2.0.1",
     "@solidjs/testing-library": "^0.8.10",
+    "@solidjs/vite-plugin": "3.0.1",
     "@vitest/browser-playwright": "^4.1.6",
     "husky": "^9.1.7",
     "jsdom": "^26.1.0",
@@ -100,10 +109,10 @@
     "playwright": "1.56.1",
     "prettier": "^3.8.3",
     "release-it": "^20.0.1",
+    "solid-js": "2.0.5",
     "terser": "^5.51.2",
     "typescript": "^7.0.2",
     "vite": "^8.0.13",
-    "vite-plugin-solid": "^2.11.12",
     "vitest": "^4.1.6"
   },
   "lint-staged": {
@@ -114,11 +123,15 @@
     "*.{js,cjs,md}": "prettier --write"
   },
   "peerDependencies": {
-    "@solidjs/router": "^0.16.1",
+    "@solidjs/router": "^2.0.1",
     "@solidtv/renderer": "^2.0.11",
-    "solid-js": "*"
+    "solid-js": "^2.0.5"
   },
-  "peerDependenciesMeta": {},
+  "peerDependenciesMeta": {
+    "@solidjs/router": {
+      "optional": true
+    }
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/solid-tv/solid.git"

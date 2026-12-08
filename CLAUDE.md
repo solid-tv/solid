@@ -39,14 +39,13 @@ Run a single test file: `npx vitest tests/flex.spec.ts`
 
 ### Build-Time Globals
 
-- `SOLIDTV_DOM_RENDERING` — enables DOM renderer instead of WebGL (used in tests)
 - `SOLIDTV_DISABLE_SHADERS` — disables shader processing
-- `__DEV__` — development mode flag
+- `__DEV__` — `@solidtv/renderer`'s development flag (inspector on by default, `?` for a missing glyph, assertions). This package's source does not read it: its own `isDev` is `import.meta.env.DEV` (`src/core/env.ts`). Apps, tests and the bench still define it, for the renderer.
 
 ### Entry Points (package exports)
 
 - `@solidtv/solid` — main: `<view>`/`<text>` intrinsic elements, renderer, core node types
-- `@solidtv/solid/primitives` — layout components (Row, Column, Grid, Virtual, VirtualGrid), focus utilities, announcer, router helpers, Lazy/KeepAlive/Preserve
+- `@solidtv/solid/primitives` — layout components (Row, Column, Grid, Virtual, VirtualGrid), focus utilities, announcer, router helpers, Lazy/KeepAlive
 - `@solidtv/solid/devtools` — devtools integration
 - `@solidtv/solid/shaders` — shader exports
 
@@ -58,11 +57,13 @@ Run a single test file: `npx vitest tests/flex.spec.ts`
 
 ### Test Setup
 
-Tests use jsdom with `SOLIDTV_DOM_RENDERING: true` (DOM renderer). `tests/setup.ts` creates a renderer with mocked `ResizeObserver`/`MutationObserver`/`document.fonts`. Vitest uses `vite-plugin-solid` with `generate: 'universal'` to compile JSX.
+Tests use jsdom with the `@solidtv/dom` resolve condition (DOM renderer). `tests/setup.ts` creates a renderer with mocked `ResizeObserver`/`MutationObserver`/`document.fonts`. Vitest uses `vite-plugin-solid` with `generate: 'universal'` to compile JSX.
 
-### Custom Condition
+### Custom Conditions
 
 The `@solidtv/source` custom import condition resolves to source `.ts` files instead of compiled `.js` — used in vitest and vite configs for dev/test.
+
+The `@solidtv/dom` condition builds for the DOM renderer instead of WebGL. `#backend` (package.json `imports`) resolves to `src/core/backend/dom.ts` under it and to `webgl.ts` otherwise, so a bundle holds one backend; `DOM_RENDERING` is that module's constant. There is no run-time switch.
 
 ## Framework Rules (from AI_CODING_GUIDELINES.md)
 

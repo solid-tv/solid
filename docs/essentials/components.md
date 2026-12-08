@@ -83,7 +83,3 @@ function App() {
   return <Counter>{count()}</Counter>;
 }
 ```
-
-## use: (Directives) in Solid
-
-SolidTV has built in [Directives](https://www.solidjs.com/docs/latest/api#use___) support via `use:` property. These only work on root elements `node` and `text`. It is a callback function which receives a ref to the node.

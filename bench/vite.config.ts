@@ -31,7 +31,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Alias, type Plugin } from 'vite';
-import solidPlugin from 'vite-plugin-solid';
+import solidPlugin from '@solidjs/vite-plugin';
 import hexColorTransform from '@lightningtv/vite-hex-transform';
 import { ARMS } from './prepare-arms.mjs';
 
@@ -154,6 +154,8 @@ export default defineConfig({
     __emitBoundsEvents__: false,
     __enableCompressedTextures__: false,
     __renderTextBatching__: true,
+    // Arms A and B (1.6.4) read this; arm C takes its backend from the
+    // resolve conditions below (no `@solidtv/dom`: WebGL).
     SOLIDTV_DOM_RENDERING: false,
     __BENCH_ARM__: JSON.stringify(arm),
     __BENCH_RENDERER_MAJOR__: rendererMajor,
@@ -168,7 +170,7 @@ export default defineConfig({
     // '#rrggbbaa' literals become numbers at build time, as in solid-demo-app.
     hexColorTransform({ include: [resolve(here, 'src/**/*.{ts,tsx}')] }),
     solidPlugin({
-      hot: false,
+      refresh: false,
       solid: {
         moduleName: '@solidtv/solid',
         generate: 'universal',

@@ -103,12 +103,12 @@ describe('layout queue', () => {
     await settle();
     passes.length = 0;
 
-    s.batch(() => {
-      setTitle('A longer title');
-      setA('AAAA');
-      setB('BBBBBB');
-      setC('CC');
-    });
+    // One batch: Solid 2.0 holds every write until the flush.
+    setTitle('A longer title');
+    setA('AAAA');
+    setB('BBBBBB');
+    setC('CC');
+    s.flush();
     await settle();
 
     expect(passes).toEqual(['inner', 'middle', 'outer']);
@@ -166,10 +166,10 @@ describe('layout queue', () => {
     expect(last.x).toBe(60);
     passes.length = 0;
 
-    s.batch(() => {
-      setDeep(true);
-      setShallow(true);
-    });
+    // One batch: Solid 2.0 holds every write until the flush.
+    setDeep(true);
+    setShallow(true);
+    s.flush();
     await settle();
 
     expect(passes).toEqual(['inner', 'middle', 'outer']);
@@ -261,6 +261,7 @@ describe('layout queue: more cases', () => {
             if (!shown) {
               shown = true;
               setExtra(true); // inserts into `inner`, which is deeper
+              s.flush();
             }
           }}
         >

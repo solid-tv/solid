@@ -1,7 +1,12 @@
-import * as lng from '@solidtv/renderer';
-import { prefetchFont } from '@solidtv/renderer';
-import { Config, DOM_RENDERING } from './config.js';
-import { DOMRendererMain, loadFontToDom } from './dom-renderer/domRenderer.js';
+import type * as lng from '@solidtv/renderer';
+// The build's one backend: package.json `imports` (backend/types.ts).
+import {
+  DOM_RENDERING,
+  attachFont,
+  createRendererMain,
+  prefetchFont,
+} from '#backend';
+import type { DOMRendererMain } from './dom-renderer/domRenderer.js';
 import { DomRendererMainSettings } from './dom-renderer/domRendererTypes.js';
 import { fontFailed, fontLoaded } from './fontLoaded.js';
 import { FontLoadOptions } from './intrinsicTypes.js';
@@ -81,21 +86,10 @@ export function startLightningRenderer(
   options: lng.RendererMainSettings | DomRendererMainSettings,
   rootId: string | HTMLElement = 'app',
 ) {
-  // Inlined (not isDomRendererActive()) so bundlers can fold DOM_RENDERING to
-  // false and drop the DOMRendererMain branch + import in WebGL builds.
-  const enableDomRenderer = DOM_RENDERING && Config.domRendererEnabled;
-  const settings = withoutRemovedSettings(options);
-
-  if (enableDomRenderer) {
-    // Its stage has its own (inert) shManager.
-    renderer = new DOMRendererMain(settings, rootId);
-  } else {
-    const rendererMain = new lng.RendererMain(
-      settings as lng.RendererMainSettings,
-      rootId,
-    );
-    aliasShManager(rendererMain);
-    renderer = rendererMain;
+  renderer = createRendererMain(withoutRemovedSettings(options), rootId);
+  if (!DOM_RENDERING) {
+    // The DOM renderer's stage has its own (inert) shManager.
+    aliasShManager(renderer as lng.RendererMain);
   }
 
   // A stage now exists, so any fonts requested before this point can finish.
@@ -120,28 +114,16 @@ const pendingFontLoads: PendingFontLoad[] = [];
  * Hand fonts to the stage. Requires a renderer.
  */
 function attachFonts(fonts: FontLoadOptions[]) {
-  // Inlined so the loadFontToDom branch + import tree-shake in WebGL builds.
-  const enableDomRenderer = DOM_RENDERING && Config.domRendererEnabled;
   return Promise.all(
     fonts.map((font) => {
-      // WebGL — SDF (renderer 2.x renders SDF text only)
-      if (
-        !enableDomRenderer &&
-        'type' in font &&
-        (font.type === 'msdf' || font.type === 'ssdf')
-      ) {
-        // Loaded: Solid measures the texts that waited for a font, those
-        // under a hidden or out-of-bounds ancestor too (no walk visits
-        // them, so they hear no `loaded`). Failed: the same, so destroyed
-        // ones leave the list; the rejection goes on.
-        return renderer.stage
-          .loadFont('sdf', font as lng.FontLoadOptions)
-          .then(fontLoaded, fontFailed);
-      }
-      // DOM — Web
-      if ('fontUrl' in font && enableDomRenderer) {
-        loadFontToDom(font);
-      }
+      const loading = attachFont(renderer, font);
+      // Loaded: Solid measures the texts that waited for a font, those
+      // under a hidden or out-of-bounds ancestor too (no walk visits
+      // them, so they hear no `loaded`). Failed: the same, so destroyed
+      // ones leave the list; the rejection goes on.
+      return loading === undefined
+        ? undefined
+        : loading.then(fontLoaded, fontFailed);
     }),
   );
 }
@@ -170,39 +152,41 @@ function flushPendingFonts() {
  * when called before `createRenderer()`, it cannot settle until
  * `createRenderer()` has run. Do not `await` it before creating the renderer.
  */
-export async function loadFonts(fonts: FontLoadOptions[]) {
-  if (renderer !== undefined) {
-    await attachFonts(fonts);
-    return;
-  }
-
-  // Inlined so the loadFontToDom branch + import tree-shake in WebGL builds.
-  const enableDomRenderer = DOM_RENDERING && Config.domRendererEnabled;
-  const deferred: FontLoadOptions[] = [];
-
-  for (let i = 0; i < fonts.length; i++) {
-    const font = fonts[i]!;
-
-    // The DOM path registers fonts with the document, never with a stage —
-    // there is nothing to wait for, so finish it here.
-    if (enableDomRenderer) {
-      if ('fontUrl' in font) {
-        loadFontToDom(font);
-      }
-      continue;
+export function loadFonts(fonts: FontLoadOptions[]): Promise<void> {
+  // Not an async function (Chrome 38 has none). A synchronous throw still
+  // rejects the promise, as it did under `async`.
+  try {
+    if (renderer !== undefined) {
+      return attachFonts(fonts).then(toVoid);
     }
 
-    // Starts the download now; the stage-dependent half is owed until
-    // `createRenderer()` runs and `flushPendingFonts()` attaches it.
-    prefetchFont(font as lng.FontPrefetchOptions);
-    deferred.push(font);
-  }
+    const deferred: FontLoadOptions[] = [];
 
-  if (deferred.length === 0) {
-    return;
-  }
+    for (let i = 0; i < fonts.length; i++) {
+      const font = fonts[i]!;
 
-  await new Promise<void>((resolve, reject) => {
-    pendingFontLoads.push({ fonts: deferred, resolve, reject });
-  });
+      // Starts the download now. WebGL: the stage-dependent half is owed
+      // until `createRenderer()` runs and `flushPendingFonts()` attaches it.
+      // DOM: the font goes to the document, never to a stage, so there is
+      // nothing to wait for.
+      if (prefetchFont(font)) {
+        deferred.push(font);
+      }
+    }
+
+    if (deferred.length === 0) {
+      return Promise.resolve();
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      pendingFontLoads.push({ fonts: deferred, resolve, reject });
+    });
+  } catch (error) {
+    // Rethrown inside a promise: the rejection reason is the caller's.
+    return new Promise<void>(() => {
+      throw error;
+    });
+  }
 }
+
+function toVoid(): void {}

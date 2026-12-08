@@ -139,7 +139,7 @@ Besides `rendererOptions`, the `Config` object exposes several properties specif
 - **debug**: `boolean` (Default: `false`)
   Enables general debug logging.
 - **focusDebug**: `boolean` (Default: `false`)
-  Logs focus management events to help debug spatial navigation.
+  Logs focus management events to help debug spatial navigation. Development builds only.
 - **keyDebug**: `boolean` (Default: `false`)
   Logs all key input events.
 - **animationsEnabled**: `boolean` (Default: `true`)
@@ -154,12 +154,10 @@ Besides `rendererOptions`, the `Config` object exposes several properties specif
   Maps font-weight names to specific font files or numeric values (e.g., `{ thin: 100, bold: 700 }`).
 - **taskDelay**: `number`
   Delay interval in milliseconds for the Task Scheduler.
-  - _Default_: `50`
+  - _Default_: `16`
 - **focusStateKey**: `string`
   The property key used to identify the focused state styling.
   - _Default_: `'$focus'`
-- **domRendererEnabled**: `boolean` (Default: `false`)
-  Whether the DOM renderer should be used instead of the SolidTV WebGL renderer.
 - **simpleAnimationsEnabled**: `boolean`
   Allows simple CSS-like transition properties without full engine overhead.
 - **throttleInput**: `number`

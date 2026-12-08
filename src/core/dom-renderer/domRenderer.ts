@@ -119,6 +119,57 @@ function updateAnimations(time: number) {
   requestAnimationUpdate();
 }
 
+/*
+ Idle
+*/
+
+// `idle` is raised as @solidtv/renderer raises it when its frame loop stops:
+// once what is shown has stopped changing, and again each time it stops
+// after changing. "Changing" is a write to the page (a node's styles, its
+// transform, its text, its place in the tree: each calls markActive) or an
+// animation running. The first frame that saw neither since the frame before
+// it is the idle one, and until something is written again no frame is asked
+// for at all. The task queue (render.ts) waits for it.
+//
+// Nothing here is newer than Chrome 38: requestAnimationFrame, as the
+// animation loop above, and plain loops.
+const renderers: DOMRendererMain[] = [];
+/** A style was written since the last check. */
+let active = false;
+/**
+ * The frame timer the pending check was asked of; undefined while none is
+ * pending. Compared, not just set: a frame asked of a timer that has since
+ * been replaced (a test's fake timers, taken away again) would never come,
+ * and no check would be asked for after it.
+ */
+let checkAskedOf: typeof requestAnimationFrame | undefined;
+
+function markActive(): void {
+  active = true;
+  if (checkAskedOf !== requestAnimationFrame) {
+    checkAskedOf = requestAnimationFrame;
+    requestAnimationFrame(checkIdle);
+  }
+}
+
+function checkIdle(): void {
+  let busy = active;
+  active = false;
+  // A paused animation, or one made and never started, changes nothing.
+  for (let i = 0; busy === false && i < animationTasks.length; i++) {
+    busy = animationTasks[i]!.state === 'running';
+  }
+  if (busy) {
+    checkAskedOf = requestAnimationFrame;
+    requestAnimationFrame(checkIdle);
+    return;
+  }
+  checkAskedOf = undefined;
+  for (let i = 0; i < renderers.length; i++) {
+    renderers[i]!.emit('idle', undefined);
+  }
+}
+
 class AnimationController implements lng.IAnimationController {
   state: lng.AnimationControllerState = 'paused';
 
@@ -170,6 +221,8 @@ class AnimationController implements lng.IAnimationController {
       this.timeStart = performance.now();
     }
     this.state = 'running';
+    // Running is changing, before its first frame is written too (a delay).
+    markActive();
     requestAnimationUpdate();
     return this;
   }
@@ -229,6 +282,7 @@ function animate(
 const elMap = new WeakMap<DOMNode, HTMLElement>();
 
 function updateNodeParent(node: DOMNode | DOMText) {
+  markActive();
   const parent = node.props.parent;
   if (parent instanceof DOMNode) {
     elMap.get(parent)!.appendChild(node.div);
@@ -272,6 +326,7 @@ function buildTransformCSS(props: IRendererNodeProps): string {
  * with a texture source to drive lazy image load/unload during scroll.
  */
 function updateTransformOnly(node: DOMNode | DOMText): void {
+  markActive();
   const transform = buildTransformCSS(node.props);
   const s = node.div.style;
 
@@ -367,6 +422,7 @@ function releaseBlobUrls(node: DOMNode, all: boolean) {
 }
 
 function updateNodeStyles(node: DOMNode | DOMText) {
+  markActive();
   const { props } = node;
 
   let style = `position: absolute; z-index: ${props.zIndex};`;
@@ -1262,7 +1318,12 @@ function isFontLoaded(node: DOMText): boolean {
 }
 
 function updateDOMTextMeasurements() {
-  textNodesToMeasure.forEach((node) => updateDOMTextSize(node));
+  textNodesToMeasure.forEach((node) => {
+    // Queued and destroyed since (a write to a text going with its page).
+    if (node.destroyed === false) {
+      updateDOMTextSize(node);
+    }
+  });
   textNodesToMeasure.clear();
 }
 
@@ -1497,6 +1558,7 @@ export class DOMNode extends EventEmitter implements IRendererNode {
   }
 
   destroy(): void {
+    markActive();
     this.markDestroyed();
     elMap.delete(this);
     const parent = this.props.parent;
@@ -1506,10 +1568,21 @@ export class DOMNode extends EventEmitter implements IRendererNode {
     this.div.parentNode?.removeChild(this.div);
   }
 
-  // Like CoreNode, destroying a node marks its whole subtree destroyed.
-  private markDestroyed() {
+  // Like CoreNode, destroying a node marks its whole subtree destroyed. Only
+  // the root of what is removed has destroy() called on it, so what is kept
+  // per node is let go of here (DOMText overrides it).
+  protected markDestroyed() {
     this.destroyed = true;
     if (this.blobUrls !== null) releaseBlobUrls(this, true);
+    // An animation left running on it (a looping one never stopped) would go
+    // on writing to a node that is gone, hold it, and keep the renderer from
+    // ever going idle. From the end: stop() takes the task out of the list.
+    for (let i = animationTasks.length - 1; i >= 0; i--) {
+      const task = animationTasks[i]!;
+      if (task.node === this) {
+        task.stop();
+      }
+    }
     for (const child of this.children) {
       child.markDestroyed();
     }
@@ -1563,6 +1636,7 @@ export class DOMNode extends EventEmitter implements IRendererNode {
         ? before
         : null;
 
+    markActive();
     // A new parent: adds it to this node's children and appends its div.
     child.parent = this;
 
@@ -2068,10 +2142,13 @@ class DOMText extends DOMNode {
     scheduleUpdateDOMTextMeasurement(this);
   }
 
-  override destroy(): void {
+  // Not destroy(): a text removed with an ancestor never has that called,
+  // and would stay in both lists, with its element and the detached page it
+  // is in, for good.
+  protected override markDestroyed(): void {
     textNodesToMeasure.delete(this);
     containTextNodes.delete(this);
-    super.destroy();
+    super.markDestroyed();
   }
 
   /**
@@ -2096,6 +2173,7 @@ class DOMText extends DOMNode {
     if (this.props.text === v) return;
     this.props.text = v;
     this.div.innerText = v;
+    markActive();
     scheduleUpdateDOMTextMeasurement(this);
   }
   get fontFamily() {
@@ -2282,6 +2360,7 @@ export class DOMRendererMain implements IRendererMain {
     public settings: DomRendererMainSettings,
     rawTarget: string | HTMLElement,
   ) {
+    renderers.push(this);
     let target: HTMLElement;
     if (typeof rawTarget === 'string') {
       const result = document.getElementById(rawTarget);
@@ -2427,9 +2506,15 @@ export class DOMRendererMain implements IRendererMain {
     const target = hasExplicitTarget ? targetOrData : this.root;
     const data = hasExplicitTarget ? maybeData : targetOrData;
 
-    for (const listener of Array.from(listeners)) {
+    // A copy, so a listener that adds or removes one does not change this
+    // pass. Made by hand: Array.from is not in Chrome 38.
+    const calling: Array<(target: unknown, data: unknown) => void> = [];
+    listeners.forEach((listener) => {
+      calling.push(listener);
+    });
+    for (let i = 0; i < calling.length; i++) {
       try {
-        listener(target, data);
+        calling[i]!(target, data);
       } catch (error) {
         console.error(`Error in listener for event "${event}"`, error);
       }
@@ -2525,10 +2610,4 @@ export function loadFontToDom(font: FontLoadOptions): void {
       .then(scheduleContainTextNodesMeasurement)
       .catch(() => {});
   }
-}
-
-export function isDomRenderer(
-  r: lng.RendererMain | DOMRendererMain,
-): r is DOMRendererMain {
-  return r instanceof DOMRendererMain;
 }

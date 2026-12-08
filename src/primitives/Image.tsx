@@ -1,6 +1,12 @@
-import { type Component, createRenderEffect, createSignal } from 'solid-js';
+import {
+  type Component,
+  createEffect,
+  createMemo,
+  createSignal,
+  untrack,
+} from 'solid-js';
 import { ImageTexture, renderer, type NodeProps } from '@solidtv/solid';
-import { Config } from '../core/config.js';
+import { DOM_RENDERING } from '../core/config.js';
 
 export interface ImageProps extends NodeProps {
   src: string;
@@ -10,42 +16,49 @@ export interface ImageProps extends NodeProps {
 }
 
 export const Image: Component<ImageProps> = (props) => {
-  const [texture, setTexture] = createSignal<ImageTexture | null>(null);
-  const [src, setSrc] = createSignal<string | null>(props.placeholder || null);
+  const [src, setSrc] = createSignal<string | null>(
+    untrack(() => props.placeholder || null),
+  );
 
-  createRenderEffect(() => {
-    if (Config.domRendererEnabled) {
-      const img = new window.Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        setSrc(props.src);
-      };
-      if (props.fallback) {
-        img.onerror = () => {
-          if (props.fallback === props.placeholder) {
-            return;
-          }
-          setSrc(props.fallback!);
-        };
-      }
-      img.src = props.src;
+  const useFallback = () => {
+    if (props.fallback === props.placeholder) {
       return;
     }
+    setSrc(props.fallback!);
+  };
 
-    const srcTexture = renderer.createTexture('ImageTexture', props);
-
-    if (props.fallback) {
-      srcTexture.once('failed', () => {
-        if (props.fallback === props.placeholder) {
-          return;
-        }
-        setSrc(props.fallback!);
-      });
+  // WebGL: a texture built from the props, and built again when one of the
+  // props the renderer reads for it changes. A memo, not a signal written
+  // from a render effect: Solid 2.0 rejects that write. Renderer 2.x loads
+  // the texture only once a node shows it.
+  const texture = createMemo<ImageTexture | null>(() => {
+    if (DOM_RENDERING) {
+      return null;
     }
-
-    // Renderer 2.x loads a texture only once a node shows it
-    setTexture(srcTexture);
+    const srcTexture = renderer.createTexture('ImageTexture', props);
+    if (props.fallback) {
+      srcTexture.once('failed', useFallback);
+    }
+    return srcTexture;
   });
+
+  // The DOM renderer: load the image, then show it.
+  if (DOM_RENDERING) {
+    createEffect(
+      () => ({ source: props.src, fallback: props.fallback }),
+      ({ source, fallback }) => {
+        const img = new window.Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          setSrc(source);
+        };
+        if (fallback) {
+          img.onerror = useFallback;
+        }
+        img.src = source;
+      },
+    );
+  }
 
   return (
     <view

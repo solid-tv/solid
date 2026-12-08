@@ -8,6 +8,11 @@ import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 // Both paths hinge on the module-level `renderer` in lightningInit being unset,
 // so each case re-imports the module against a mocked renderer package.
 
+// This suite is built for the DOM renderer (the `@solidtv/dom` condition), so
+// `#backend` is the DOM backend: the WebGL one takes its place here, on the
+// mocked renderer package.
+vi.mock('#backend', () => import('../src/core/backend/webgl.js'));
+
 const prefetchFont = vi.fn();
 const loadFont = vi.fn(() => Promise.resolve());
 
@@ -89,6 +94,29 @@ describe('loadFonts', () => {
     init.startLightningRenderer({}, document.createElement('div'));
 
     await expect(pending).rejects.toThrow('boom');
+  });
+
+  // Chrome 38 has no async functions: loadFonts chains promises itself. What
+  // `async` gave callers stays: a throw inside becomes a rejection.
+  it('is not an async function, and a synchronous throw rejects its promise', async () => {
+    const init = await freshInit();
+    const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+    expect(init.loadFonts).not.toBeInstanceOf(AsyncFunction);
+
+    prefetchFont.mockImplementationOnce(() => {
+      throw new Error('bad font');
+    });
+    let pending!: Promise<void>;
+    expect(() => {
+      pending = init.loadFonts([sdfFont]);
+    }).not.toThrow();
+    await expect(pending).rejects.toThrow('bad font');
+  });
+
+  it('resolves at once when there is nothing to load', async () => {
+    const init = await freshInit();
+    await expect(init.loadFonts([])).resolves.toBeUndefined();
+    expect(prefetchFont).not.toHaveBeenCalled();
   });
 
   it('registers every alias of a multi-name font', async () => {

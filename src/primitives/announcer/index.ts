@@ -1,4 +1,4 @@
-import { createEffect, on } from 'solid-js';
+import { createEffect } from 'solid-js';
 import { Announcer } from './announcer.js';
 import { focusPath } from '../useFocusManager.js';
 
@@ -12,7 +12,15 @@ export const useAnnouncer = (options?: {
   }
   doOnce = true;
   Announcer.setupTimers(options);
-  createEffect(on(focusPath, Announcer.onFocusChange!, { defer: true }));
+  // Each focus change after this one: the path as it is now is not announced.
+  const onFocusChange = Announcer.onFocusChange!;
+  createEffect(
+    focusPath,
+    (path) => {
+      onFocusChange(path);
+    },
+    { defer: true },
+  );
 
   return Announcer;
 };

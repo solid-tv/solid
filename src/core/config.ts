@@ -1,4 +1,4 @@
-import type { RendererMainSettings } from '@solidtv/renderer';
+import type { RendererMain, RendererMainSettings } from '@solidtv/renderer';
 import type {
   TextProps,
   AnimationSettings,
@@ -10,6 +10,7 @@ import {
   convertToShader as defaultConvertToShader,
 } from './elementNode.js';
 import { setActiveElement as setActiveElementSignal } from './activeElement.js';
+import type { DOMRendererMain } from './dom-renderer/domRenderer.js';
 import {
   DomRendererMainSettings,
   IRendererShader,
@@ -26,19 +27,24 @@ export { isDev, DOM_RENDERING, SHADERS_ENABLED } from './env.js';
 import { DOM_RENDERING } from './env.js';
 
 /**
- * True when the DOM renderer is both built in (`DOM_RENDERING`) and turned on
- * at runtime (`Config.domRendererEnabled`). `Config.domRendererEnabled` is
- * mutable up until the renderer starts, so this is a function rather than a
- * constant.
+ * Whether this build draws with the DOM renderer: `DOM_RENDERING`, as a call.
  *
- * NOTE: do not use this to gate code paths whose dead-code elimination matters
- * (e.g. branches that reference DOM-renderer-only modules). Bundlers don't
- * inline this call, so the gated branch — and its imports — stay live. In
- * those spots inline `DOM_RENDERING && Config.domRendererEnabled` so the
- * `DOM_RENDERING` build constant can collapse the branch.
+ * NOTE: inside the package, test `DOM_RENDERING` itself. Bundlers fold the
+ * constant and drop the branch of the other backend; they don't inline this
+ * call.
  */
-export const isDomRendererActive = () =>
-  DOM_RENDERING && Config.domRendererEnabled;
+export const isDomRendererActive = () => DOM_RENDERING;
+
+/**
+ * Whether `renderer` is the DOM renderer. A build has one backend, so every
+ * renderer of a DOM build is one and none of a WebGL build is: this does not
+ * refer to the class, which would bring the DOM renderer into a WebGL bundle.
+ */
+export function isDomRenderer(
+  _renderer: RendererMain | DOMRendererMain,
+): _renderer is DOMRendererMain {
+  return DOM_RENDERING;
+}
 
 /**
   RUNTIME LIGHTNING CONFIGURATION \
@@ -48,7 +54,6 @@ export const isDomRendererActive = () =>
 export interface Config {
   debug: boolean;
   focusDebug: boolean;
-  domRendererEnabled: boolean;
   keyDebug: boolean;
   focusHistoryDebug: number;
   animationSettings?: AnimationSettings;
@@ -93,6 +98,7 @@ export interface Config {
    * also stop the default action of every handled key.
    */
   preventDefaultOnHandledKeys: boolean;
+  /** Ms between two tasks of the task queue (scheduleTask). Default: 16. */
   taskDelay?: number;
   convertToShader: (_node: ElementNode, v: StyleEffects) => IRendererShader;
   stateOrder?: DollarString[];
@@ -100,7 +106,6 @@ export interface Config {
 
 export const Config: Config = {
   debug: false,
-  domRendererEnabled: false,
   focusDebug: false,
   keyDebug: false,
   focusHistoryDebug: 0,

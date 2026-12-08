@@ -7,7 +7,7 @@
 //     [--modes time,alloc,profile,count] [--throttle 6] [--skip-build]
 //     [--quick] [--out dir] [--gpu metal|swiftshader|default] [--no-chunks]
 //     [--flex new|old] [--alloc-interval 1] [--profile-interval 50]
-//     [--idle-timeout 10000] [--summarize dir]
+//     [--idle-timeout 10000] [--warmup-scale 1] [--summarize dir]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -53,6 +53,7 @@ const { values: args } = parseArgs({
     'profile-interval': { type: 'string', default: '50' },
     'save-profiles': { type: 'boolean', default: false },
     'idle-timeout': { type: 'string', default: '10000' },
+    'warmup-scale': { type: 'string', default: '1' },
     summarize: { type: 'string' },
     help: { type: 'boolean', default: false },
   },
@@ -71,6 +72,13 @@ if (args.help) {
 if (args.summarize !== undefined) {
   console.log(`wrote ${writeSummary(resolve(args.summarize))}`);
   process.exit(0);
+}
+
+const warmupScale = Number(args['warmup-scale']);
+if (!Number.isInteger(warmupScale) || warmupScale < 1) {
+  throw new Error(
+    `--warmup-scale: a positive integer, not ${args['warmup-scale']}`,
+  );
 }
 
 const arms = args.arms.split(',').map((a) => a.trim().toUpperCase());
@@ -267,7 +275,12 @@ function armSource(arm) {
  */
 const opCounts = (info) => {
   if (!args.quick) {
-    return { warmup: info.warmup, measured: info.measured };
+    // --warmup-scale n: n times the scenario's warmup, so that code run once
+    // per op is optimized before the measured ops (see the README).
+    return {
+      warmup: info.warmup * warmupScale,
+      measured: info.measured,
+    };
   }
   const cycle = info.cycle;
   const whole = (n) =>
@@ -384,6 +397,14 @@ async function runOnce({ origin, arm, scenario, mode, run }) {
       [warmup, measured],
     );
     record.ops = ops;
+    // The profilers stop before the end-state probe, so its reads are not
+    // charged to the measured ops.
+    let stopped;
+    if (mode === 'alloc') {
+      stopped = await cdp.send('HeapProfiler.stopSampling');
+    } else if (mode === 'profile') {
+      stopped = await cdp.send('Profiler.stop');
+    }
     states.end = await state();
     if (states.start !== null) {
       // With whole cycles of ops, the state after the measured ops is the
@@ -395,7 +416,7 @@ async function runOnce({ origin, arm, scenario, mode, run }) {
     if (mode === 'time') {
       record.stats = timeStats(ops);
     } else if (mode === 'alloc') {
-      const { profile } = await cdp.send('HeapProfiler.stopSampling');
+      const { profile } = stopped;
       const { buckets, sites } = chargeAllocations(profile.head);
       const perOp = {};
       for (const b of BUCKETS) {
@@ -416,7 +437,7 @@ async function runOnce({ origin, arm, scenario, mode, run }) {
         .slice(0, 30)
         .map(([k, v]) => [k, v / measured]);
     } else if (mode === 'profile') {
-      const { profile } = await cdp.send('Profiler.stop');
+      const { profile } = stopped;
       const { total, chunks: byChunk, fns } = chargeProfile(profile);
       const perChunk = {};
       for (const [k, v] of Object.entries(byChunk)) {

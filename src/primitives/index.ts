@@ -1,7 +1,6 @@
 export * from './useFocusManager.js';
 export * from './announcer/index.js';
 export * from './createInfiniteItems.js';
-export * from './borderBox.jsx';
 export * from './useMouse.js';
 export * from './portal.jsx';
 export * from './Lazy.jsx';
@@ -15,8 +14,10 @@ export * from './Row.jsx';
 export * from './Grid.jsx';
 export * from './FPSCounter.jsx';
 export * from './FadeInOut.jsx';
-export * from './Preserve.jsx';
-export * from './Suspense.jsx';
+// The main entry's. In 1.x this was a wrapper that mounted the children off
+// screen while they loaded, to warm their textures; in Solid 2.0 the children
+// do not exist until the read they wait for resolves.
+export { Loading } from '../Loading.js';
 export * from './Marquee.jsx';
 export * from './createFocusStack.jsx';
 export * from './useHold.js';

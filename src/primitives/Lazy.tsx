@@ -33,11 +33,11 @@ type LazyProps<T extends readonly any[]> = lng.NewOmit<lng.NodeProps, 'children'
   /** Skip refocusing the container when `each.length` changes. */
   noRefocus?: boolean;
 
-  children: (item: s.Accessor<T[number]>, index: number) => s.JSX.Element;
+  children: (item: s.Accessor<T[number]>, index: number) => s.Element;
 };
 
 // Lifecycle when props.each changes:
-//  1. items memo invalidates → <Index> reconciles → new ElementNodes mounted (sync)
+//  1. items memo invalidates → <For keyed={false}> reconciles → new ElementNodes mounted (sync)
 //  2. refocus effect runs (microtask) → calls viewRef.setFocus()
 //  3. setFocus queues runPostMutation
 //  4. post-mutation: delete-flush → layout → setActiveElement
@@ -55,7 +55,13 @@ function createLazy<T>(
   keyHandler: (updateOffset: (event: KeyboardEvent, container: lng.ElementNode) => void) => Record<string, (event: KeyboardEvent, container: lng.ElementNode) => void>
 ) {
   // Need at least one item so it can be focused
-  const [offset, setOffset] = s.createSignal<number>(props.sync ? props.upCount : 0);
+  // ownedWrite: `offset` is a high-water mark written from a render effect,
+  // the nav handler and the preload timer, some of them inside this
+  // component's owner, which Solid 2.0 rejects by default.
+  const [offset, setOffset] = s.createSignal<number>(
+    s.untrack(() => (props.sync ? props.upCount : 0)),
+    { ownedWrite: true },
+  );
   let preloadTimer: ReturnType<typeof setTimeout> | null = null;
   let navDelayTimer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
@@ -84,53 +90,67 @@ function createLazy<T>(
     return 2;
   });
 
-  s.createRenderEffect(() => setOffset(offset => Math.max(offset, (props.selected || 0) + buffer())));
+  s.createRenderEffect(
+    () => (props.selected || 0) + buffer(),
+    (min) => {
+      // braces: an effect's return value is a cleanup function in 2.0
+      setOffset((offset) => Math.max(offset, min));
+    },
+  );
 
-  if (!props.sync || props.eagerLoad) {
-    s.createEffect(() => {
-      if (!props.each) return;
-      // Cancel any in-flight preload chain from a prior effect run before
-      // starting a new one — otherwise two chains share state and race.
-      if (preloadTimer) {
-        clearTimeout(preloadTimer);
-        preloadTimer = null;
-      }
-      const loadItems = () => {
-        if (disposed) return;
-        const count = s.untrack(offset);
-        if (count < props.upCount) {
-          setOffset(count + 1);
-          preloadTimer = setTimeout(loadItems, 16); // ~60fps
-        } else if (props.eagerLoad) {
-          const maxOffset = props.each ? props.each.length : 0;
-          if (count >= maxOffset) return;
-          setOffset((prev) => Math.min(prev + 1, maxOffset));
-          lng.scheduleTask(loadItems);
+  if (s.untrack(() => !props.sync || props.eagerLoad)) {
+    // Runs again when `each`, `upCount` or `eagerLoad` changes, as the 1.x
+    // effect did: it read all three before its first timer.
+    s.createEffect(
+      () => [props.each, props.upCount, props.eagerLoad] as const,
+      ([each]) => {
+        if (!each) return;
+        // Cancel any in-flight preload chain from a prior effect run before
+        // starting a new one — otherwise two chains share state and race.
+        if (preloadTimer) {
+          clearTimeout(preloadTimer);
+          preloadTimer = null;
         }
-      };
-      loadItems();
-    });
+        const loadItems = () => {
+          if (disposed) return;
+          const count = s.untrack(offset);
+          if (count < props.upCount) {
+            setOffset(count + 1);
+            preloadTimer = setTimeout(loadItems, 16); // ~60fps
+          } else if (props.eagerLoad) {
+            const maxOffset = props.each ? props.each.length : 0;
+            if (count >= maxOffset) return;
+            setOffset((prev) => Math.min(prev + 1, maxOffset));
+            lng.scheduleTask(loadItems);
+          }
+        };
+        // untrack: loadItems reads props and `offset` now and from its timers.
+        s.untrack(loadItems);
+      },
+    );
   }
 
   // Refocus when each.length changes. Side effect kept out of the items memo
   // (memos must be pure — Solid may skip evaluation when there are no readers).
-  s.createEffect(() => {
-    if (!Array.isArray(props.each)) {
-      itemLength = 0;
-      return;
-    }
-    const len = props.each.length;
-    if (itemLength !== len) {
-      itemLength = len;
-      if (viewRef && !viewRef.noRefocus && lng.hasFocus(viewRef)) {
-        // Clamp selected so a shrunk list doesn't refocus a disposed index.
-        if (typeof viewRef.selected === 'number' && viewRef.selected >= len) {
-          viewRef.selected = Math.max(0, len - 1);
-        }
-        viewRef.setFocus();
+  s.createEffect(
+    () => (Array.isArray(props.each) ? props.each.length : -1),
+    (len) => {
+      if (len === -1) {
+        itemLength = 0;
+        return;
       }
-    }
-  });
+      if (itemLength !== len) {
+        itemLength = len;
+        if (viewRef && !viewRef.noRefocus && s.untrack(() => lng.hasFocus(viewRef))) {
+          // Clamp selected so a shrunk list doesn't refocus a disposed index.
+          if (typeof viewRef.selected === 'number' && viewRef.selected >= len) {
+            viewRef.selected = Math.max(0, len - 1);
+          }
+          viewRef.setFocus();
+        }
+      }
+    },
+  );
 
   const items: s.Accessor<T[]> = s.createMemo(() =>
     Array.isArray(props.each) ? props.each.slice(0, offset()) : [],
@@ -193,10 +213,10 @@ function createLazy<T>(
     <lng.Dynamic
       {...props}
       component={component}
-      {/* @once */ ...handler}
+      {...handler}
       lazyScrollToIndex={lazyScrollToIndex}
       ref={lngp.chainRefs(el => { viewRef = el as lngp.NavigableElement; }, props.ref)} >
-      <s.Index each={items()} children={props.children} />
+      <s.For each={items()} keyed={false} children={props.children} />
     </lng.Dynamic>
   );
 }

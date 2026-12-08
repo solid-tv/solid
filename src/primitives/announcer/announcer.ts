@@ -1,7 +1,6 @@
 import type { ElementNode } from '@solidtv/solid';
-import { untrack } from 'solid-js';
+import { getOwner, onCleanup, untrack } from 'solid-js';
 import SpeechEngine, { type SeriesResult, type SpeechType } from './speech.js';
-import { debounce } from '@solid-primitives/scheduled';
 import { focusPath } from '../useFocusManager.js';
 
 type DebounceWithFlushFunction<T> = {
@@ -29,24 +28,36 @@ let currentlySpeaking: SeriesResult | undefined;
 let voiceOutDisabled = false;
 const fiveMinutes = 300000;
 
+/**
+ * `callback`, called with the last value once `time` ms have passed with no
+ * newer one. `flush` calls it now; `clear` drops the pending call.
+ */
 function debounceWithFlush<T>(
   callback: (newValue: T) => void,
   time?: number,
 ): DebounceWithFlushFunction<T> {
-  const trigger = debounce(callback, time);
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let scopedValue: T;
+
+  const fire = () => callback(scopedValue);
+  const clear = () => clearTimeout(timer);
+  // A call still pending goes with the owner the timers were set up under.
+  if (getOwner()) {
+    onCleanup(clear);
+  }
 
   const debounced = (newValue: T) => {
     scopedValue = newValue;
-    trigger(newValue);
+    clearTimeout(timer);
+    timer = setTimeout(fire, time);
   };
 
   debounced.flush = () => {
-    trigger.clear();
+    clear();
     callback(scopedValue);
   };
 
-  debounced.clear = trigger.clear;
+  debounced.clear = clear;
 
   return debounced;
 }

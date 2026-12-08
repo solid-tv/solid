@@ -3,24 +3,25 @@ import {
   children,
   createMemo,
   ChildrenReturn,
-  JSX,
+  type Element as JSXElement,
   untrack,
   onCleanup,
   createRoot,
+  getOwner,
+  runWithOwner,
 } from 'solid-js';
 import { ElementNode } from '@solidtv/solid';
 
 export function Visible<T>(props: {
   when: T | undefined | null | false;
   keyed?: boolean;
-  children: JSX.Element;
-}): JSX.Element {
+  children: JSXElement;
+}): JSXElement {
   let child: ChildrenReturn | undefined;
   let disposer: VoidFunction | undefined;
-  const keyed = props.keyed;
+  const keyed = untrack(() => props.keyed);
   const condition = createMemo<T | undefined | null | boolean>(
     () => props.when,
-    undefined,
     DEV
       ? {
           equals: (a, b) => (keyed ? a === b : !a === !b),
@@ -30,6 +31,11 @@ export function Visible<T>(props: {
   );
 
   onCleanup(() => disposer?.());
+
+  // In Solid 2.0 a root made inside the memo below would be owned by it and
+  // disposed when it runs again, which is the first hide. The children's
+  // root is made under this owner, which lives as long as the component.
+  const holder = createRoot(() => getOwner());
 
 
   return createMemo(() => {
@@ -41,10 +47,12 @@ export function Visible<T>(props: {
     }
 
     if (c && !child) {
-      disposer = createRoot((dispose) => {
-        child = children(() => props.children);
-        return dispose;
-      })
+      disposer = runWithOwner(holder, () =>
+        createRoot((dispose) => {
+          child = children(() => props.children);
+          return dispose;
+        }),
+      );
     }
 
     const isHidden = !c;
@@ -55,5 +63,5 @@ export function Visible<T>(props: {
     });
 
     return c || child ? child : null;
-  }) as unknown as JSX.Element;
+  }) as unknown as JSXElement;
 };

@@ -60,6 +60,7 @@ async function renderImage(
     node: dom(el),
     async remove() {
       setShow(false);
+      s.flush();
       await settle();
       dispose();
     },
@@ -102,20 +103,24 @@ v.describe('Blob src on the DOM renderer', () => {
 
       const b = blob();
       setSrc(b);
+      s.flush();
       v.expect(shown(node)).toBe('blob:test/1');
       // Set after render, a Blob turns an uncolored view white, as a URL does.
       v.expect(node.color).toBe(0xffffffff);
 
       setSrc(blob());
+      s.flush();
       v.expect(shown(node)).toBe('blob:test/2');
       v.expect(live).toEqual(new Set(['blob:test/2']));
 
       setSrc('poster.png');
+      s.flush();
       v.expect(shown(node)).toBe('poster.png');
       v.expect(live.size).toBe(0);
 
       // The same Blob again gets a fresh URL: its old one is revoked.
       setSrc(b);
+      s.flush();
       v.expect(shown(node)).toBe('blob:test/3');
 
       await remove();
@@ -134,14 +139,18 @@ v.describe('Blob src on the DOM renderer', () => {
       v.expect(shown(node)).toBe('blob:test/1');
 
       setX(100_000);
+      s.flush();
       await settle();
       setSrc(blob());
+      s.flush();
       setSrc(blob());
+      s.flush();
       // The <img> still shows #1; #2 was never shown, so it is revoked.
       v.expect(shown(node)).toBe('blob:test/1');
       v.expect(live).toEqual(new Set(['blob:test/1', 'blob:test/3']));
 
       setX(0);
+      s.flush();
       await settle();
       v.expect(shown(node)).toBe('blob:test/3');
       v.expect(live).toEqual(new Set(['blob:test/3']));

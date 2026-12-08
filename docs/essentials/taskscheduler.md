@@ -37,8 +37,8 @@ scheduleTask(() => console.log('High-priority task'), 'high');
 
 Enables or disables task processing.
 
-- When **`false`**, tasks remain in the queue but are not executed.
-- When **`true`**, queued tasks begin processing.
+- When **`false`**, tasks remain in the queue but are not executed, including one whose delay is already running.
+- When **`true`**, queued tasks begin processing again.
 
 #### **Parameters**
 
@@ -71,9 +71,11 @@ clearTasks(); // Removes all scheduled tasks
 
 ## **Task Processing Behavior**
 
-Tasks are processed when `tasksEnabled` is `true`. The system uses a `setTimeout` with a `Config.taskDelay` or **50ms delay** to process tasks asynchronously.
+Tasks are processed when `tasksEnabled` is `true`, one at a time: the queue runs **one task per `Config.taskDelay`** (16ms by default: one per frame), however many are waiting and however often a task schedules another. A list of 100 items loaded one per task therefore takes about 1.6 seconds at the default; raise `Config.taskDelay` to leave more room between tasks on a slow device.
 
 Additionally, `tasksEnabled` is automatically **disabled during keypresses** and re-enabled when the renderer is idle. This behavior ensures smooth UI updates without interference from background tasks.
+
+Both renderers report `idle` the same way: once what is shown has stopped changing, and again each time it stops after changing. A running animation, a looping one included, holds it off. The WebGL renderer raises it when its frame loop stops; the [DOM renderer](/articles/domrenderer.md) raises it on the first animation frame that saw no write to the page and no running animation since the frame before.
 
 ### **Automatic Task Disabling on Keypress**
 

@@ -44,9 +44,17 @@ dropping the PVR/KTX/ASTC parser.
 
 ### `__DEV__`
 
-**Type:** `boolean` | **Default:** `false`
+**Type:** `boolean` | **Default:** `false` (an undefined `__DEV__` is a production build)
 
-Toggles development mode. When set to `true`, it enables development-specific features, warnings, and unoptimized paths useful for debugging. In production, this should be `false`.
+Tells the renderer whether this is a development build. **It is the renderer that reads it, so keep it defined even though `@solidtv/solid` never reads it itself:** SolidTV's own development-only code follows `import.meta.env.DEV`, which Vite sets for you. The two are separate switches, and `__DEV__: mode !== 'production'` keeps them in step.
+
+When it is `true`, the renderer:
+
+- turns the inspector hooks on, unless `__enableInspector__` says otherwise (that flag's default is "not production");
+- draws a character the font has no glyph for as `?` instead of a space, so a missing glyph shows;
+- throws from its internal assertions instead of skipping them.
+
+In production, this should be `false`.
 
 ### `__enableInspector__`
 

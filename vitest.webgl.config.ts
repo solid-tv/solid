@@ -7,12 +7,12 @@
 // The default `vitest run` (vitest.config.ts, jsdom) excludes tests/webgl.
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
-import solid from 'vite-plugin-solid';
+import solid from '@solidjs/vite-plugin';
 
 export default defineConfig({
+  // Solid: no `@solidtv/dom` resolve condition, so the WebGL backend, as a
+  // WebGL app builds it.
   define: {
-    // Solid: build without the DOM renderer, as a WebGL app does.
-    SOLIDTV_DOM_RENDERING: false,
     // Renderer build flags (src/common/flags.ts): production build, no
     // inspector, no bounds events, as the bench and the demo app build it.
     __DEV__: false,
@@ -22,7 +22,7 @@ export default defineConfig({
   },
   plugins: [
     solid({
-      hot: false,
+      refresh: false,
       solid: {
         moduleName: '@solidtv/solid',
         generate: 'universal',

@@ -245,9 +245,13 @@ v.describe('Grid', () => {
     async () => {
       let grid!: lng.ElementNode;
       const calls: string[] = [];
-      const [onDown, setOnDown] = s.createSignal<() => boolean>(() => {
-        calls.push('first');
-        return false;
+      // Held in an object: Solid 2.0's createSignal(fn) makes a derived
+      // signal that runs fn, it does not store it.
+      const [user, setUser] = s.createSignal<{ onDown: () => boolean }>({
+        onDown: () => {
+          calls.push('first');
+          return false;
+        },
       });
       dispose = await mount(() => (
         <view width={1920} height={1080}>
@@ -258,7 +262,7 @@ v.describe('Grid', () => {
             columns={3}
             itemWidth={100}
             itemHeight={50}
-            onDown={onDown()}
+            onDown={user().onDown}
           >
             {Cell}
           </Grid>
@@ -279,9 +283,11 @@ v.describe('Grid', () => {
 
       // A new user handler replaces the old one; returning true stops the
       // Grid's own move.
-      setOnDown(() => () => {
-        calls.push('second');
-        return true;
+      setUser({
+        onDown: () => {
+          calls.push('second');
+          return true;
+        },
       });
       await flush();
       await press('ArrowDown');

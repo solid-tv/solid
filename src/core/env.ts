@@ -1,9 +1,12 @@
 export const isDev = !!(import.meta.env && import.meta.env.DEV);
 
-/** Whether the DOM renderer is used instead of `@solidtv/renderer` */
-export const DOM_RENDERING =
-  typeof SOLIDTV_DOM_RENDERING !== 'undefined' &&
-  SOLIDTV_DOM_RENDERING === true;
+/**
+ * Whether this build draws with the DOM renderer instead of
+ * `@solidtv/renderer`. The build's choice, not a run-time one: `#backend`
+ * resolves to the DOM backend under the `@solidtv/dom` resolve condition
+ * (package.json `imports`), and to WebGL otherwise.
+ */
+export { DOM_RENDERING } from '#backend';
 
 /** Whether element shaders are enabled */
 export const SHADERS_ENABLED =

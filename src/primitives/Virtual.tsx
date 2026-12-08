@@ -1,7 +1,7 @@
 import * as s from 'solid-js';
 import * as lng from '@solidtv/solid';
 import * as lngp from '@solidtv/solid/primitives';
-import { List } from '@solid-primitives/list';
+import { RecycledList } from './utils/RecycledList.js';
 import * as utils from '../utils.js';
 import {
   defaultTransitionBack,
@@ -27,7 +27,7 @@ export type VirtualProps<T> = lng.NewOmit<lngp.RowProps, 'children'> & {
    */
   factorScale?: boolean;
   uniformSize?: boolean;
-  children: (item: s.Accessor<T>, index: s.Accessor<number>) => s.JSX.Element;
+  children: (item: s.Accessor<T>, index: s.Accessor<number>) => s.Element;
 };
 
 function createVirtual<T>(
@@ -37,18 +37,31 @@ function createVirtual<T>(
 ) {
   const isRow = component === lngp.Row;
   const axis = isRow ? 'x' : 'y';
-  const [cursor, setCursor] = s.createSignal(props.selected ?? 0);
+  // ownedWrite: written from key handlers, which the focus manager runs
+  // inside its owner; Solid 2.0 rejects such a write otherwise.
+  const [cursor, setCursor] = s.createSignal(s.untrack(() => props.selected ?? 0), {
+    ownedWrite: true,
+  });
+  // The cursor as last written. cursor() gives it only after the flush: a
+  // press, or an effect in the same flush as the write, reads it here.
+  let cursorNow = s.untrack(cursor);
+  function moveCursor(c: number) {
+    cursorNow = c;
+    setCursor(c);
+  }
   const bufferSize = s.createMemo(() => props.bufferSize || 2);
   const scrollIndex = s.createMemo(() => props.scrollIndex || 0);
   const items = s.createMemo(() => props.each || []);
   const itemCount = s.createMemo(() => items().length);
   const scrollType = s.createMemo(() => props.scroll || 'auto');
 
-  const initiallyLocked =
-    !!props.skipInitialWrap &&
-    !!props.wrap &&
-    (props.selected ?? 0) === 0;
-  const [wrapUnlocked, setWrapUnlocked] = s.createSignal(!initiallyLocked);
+  const initiallyLocked = s.untrack(
+    () =>
+      !!props.skipInitialWrap && !!props.wrap && (props.selected ?? 0) === 0,
+  );
+  const [wrapUnlocked, setWrapUnlocked] = s.createSignal(!initiallyLocked, {
+    ownedWrite: true,
+  });
   const effectiveWrap = s.createMemo(() => !!props.wrap && wrapUnlocked());
 
   const selected = () => {
@@ -90,7 +103,9 @@ function createVirtual<T>(
     atStart: true,
     cursor: 0,
   };
-  const [sliceItems, setSliceItems] = s.createSignal<T[]>(noItems);
+  const [sliceItems, setSliceItems] = s.createSignal<T[]>(noItems, {
+    ownedWrite: true,
+  });
   // Set when the window's items change, cleared by the row's next flex pass
   // (onLayout): the window shift lays the row out only if nothing else has.
   let layoutPending = false;
@@ -406,7 +421,7 @@ function createVirtual<T>(
       }
     }
 
-    if (props.debugInfo) {
+    if (lng.isDev && props.debugInfo) {
       console.log(`[Virtual]`, {
         cursor: c,
         delta,
@@ -554,9 +569,9 @@ function createVirtual<T>(
       }
     }
 
-    const next = s.untrack(cursor) + delta;
+    const next = cursorNow + delta;
     const c = wrap ? utils.mod(next, total) : utils.clamp(next, 0, total - 1);
-    setCursor(c);
+    moveCursor(c);
 
     const newState = computeSlice(c, delta);
     elm.selected = newState.selected;
@@ -583,7 +598,7 @@ function createVirtual<T>(
     if (!viewRef || sel === undefined || itemCount() === 0) return;
     const safeSel = utils.clamp(sel, 0, itemCount() - 1);
     const item = items()[safeSel];
-    setCursor(safeSel);
+    moveCursor(safeSel);
     const shiftBy = computeSlice(safeSel, 0).shiftBy;
 
     queueMicrotask(() => {
@@ -615,43 +630,56 @@ function createVirtual<T>(
     });
   };
 
+  // The effects below take their dependencies from the compute and do their
+  // work untracked: an effect function may not read a signal without saying
+  // so (Solid warns in development).
   let doOnce = initiallyLocked;
-  s.createEffect(
-    s.on([effectiveWrap, items], () => {
-      if (!viewRef || itemCount() === 0 || !effectiveWrap() || doOnce) return;
-      doOnce = true;
-      if (itemCount() <= props.displaySize) {
-        queueMicrotask(() => {
-          originalPosition = viewRef.lng[axis];
-          targetPosition = viewRef.lng[axis];
-        });
-        return;
-      }
-      // offset just for wrap so we keep one item before
+  const offsetForWrap = () => {
+    if (!viewRef || itemCount() === 0 || !effectiveWrap() || doOnce) return;
+    doOnce = true;
+    if (itemCount() <= props.displaySize) {
       queueMicrotask(() => {
-        const childSize = computeSize(slice.selected);
-        viewRef.lng[axis] = (viewRef.lng[axis] || 0) + childSize * -1;
-        // Original Position is offset to support scrollToIndex
         originalPosition = viewRef.lng[axis];
         targetPosition = viewRef.lng[axis];
       });
-    }),
+      return;
+    }
+    // offset just for wrap so we keep one item before
+    queueMicrotask(() => {
+      const childSize = computeSize(slice.selected);
+      viewRef.lng[axis] = (viewRef.lng[axis] || 0) + childSize * -1;
+      // Original Position is offset to support scrollToIndex
+      originalPosition = viewRef.lng[axis];
+      targetPosition = viewRef.lng[axis];
+    });
+  };
+  s.createEffect(
+    () => [effectiveWrap(), items()],
+    () => {
+      s.untrack(offsetForWrap);
+    },
   );
-
-  s.createEffect(s.on([() => props.selected, items], updateSelected));
 
   s.createEffect(
-    s.on(items, () => {
-      if (!viewRef) return;
-      let c = cursor();
-      if (c >= itemCount()) {
-        c = Math.max(0, itemCount() - 1);
-        setCursor(c);
-      }
-      slice.slice = noItems;
-      viewRef.selected = computeSlice(c, 0).selected;
-    }),
+    () => [props.selected, items()] as [number | undefined, unknown],
+    (input) => {
+      s.untrack(() => updateSelected(input));
+    },
   );
+
+  const windowForItems = () => {
+    if (!viewRef) return;
+    let c = cursorNow;
+    if (c >= itemCount()) {
+      c = Math.max(0, itemCount() - 1);
+      moveCursor(c);
+    }
+    slice.slice = noItems;
+    viewRef.selected = computeSlice(c, 0).selected;
+  };
+  s.createEffect(items, () => {
+    s.untrack(windowForItems);
+  });
 
   // Clears layoutPending: the row's flex pass has run since the window
   // changed. The app's onLayout still runs, read when called.
@@ -660,6 +688,28 @@ function createVirtual<T>(
     return props.onLayout?.call(this, target);
   }
 
+  // Solid 2.0 has no `/* @once */`: a prop expression with a call or a member
+  // read in it is read again every time the spread below runs. What is made
+  // once is made here and passed by name.
+  const forwardFocus = lngp.navigableForwardFocus;
+  const style = s.untrack(() =>
+    lng.combineStyles(
+      props.style,
+      isRow
+        ? {
+            display: 'flex',
+            gap: 30,
+          }
+        : {
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 30,
+          },
+    ),
+  );
+
+  // `ref` here is the row's own. The app's `props.ref` is applied by the
+  // spread, after it: chaining the two would call the app's twice.
   const view = (
     <view
       transitionLeft={isRow ? defaultTransitionBack : undefined}
@@ -668,66 +718,60 @@ function createVirtual<T>(
       transitionDown={!isRow ? defaultTransitionDown : undefined}
       {...props}
       {...keyHandlers}
-      ref={lngp.chainRefs((el) => {
+      ref={(el: lng.ElementNode) => {
         viewRef = el as lngp.NavigableElement;
-      }, props.ref)}
+      }}
       wrap={effectiveWrap()}
       selected={selected()}
-      forwardFocus={/* @once */ lngp.navigableForwardFocus}
-      scrollToIndex={/* @once */ scrollToIndex}
-      onSelectedChanged={/* @once */ onSelectedChanged}
-      onLayout={/* @once */ onLayout}
-      style={
-        /* @once */ lng.combineStyles(
-        props.style,
-        component === lngp.Row
-          ? {
-            display: 'flex',
-            gap: 30,
-          }
-          : {
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 30,
-          },
-      )
-      }
+      forwardFocus={forwardFocus}
+      scrollToIndex={scrollToIndex}
+      onSelectedChanged={onSelectedChanged}
+      onLayout={onLayout}
+      style={style}
     >
-      <List each={sliceItems()}>{props.children}</List>
+      <RecycledList each={sliceItems()}>{props.children}</RecycledList>
     </view>
   );
 
   // `cursor` has an effect of its own: in the spread above, a cursor change
   // (every press) re-ran every prop of the spread.
-  s.createRenderEffect(() => {
-    viewRef.cursor = cursor();
+  s.createRenderEffect(cursor, (c) => {
+    viewRef.cursor = c;
   });
 
   return view;
 }
 
 export function VirtualRow<T>(props: VirtualProps<T>) {
-  return createVirtual(lngp.Row, props, {
-    onLeft: lngp.chainFunctions(
-      props.onLeft,
-      lngp.handleNavigation('left'),
-    ) as lng.KeyHandler,
-    onRight: lngp.chainFunctions(
-      props.onRight,
-      lngp.handleNavigation('right'),
-    ) as lng.KeyHandler,
-  });
+  return createVirtual(
+    lngp.Row,
+    props,
+    s.untrack(() => ({
+      onLeft: lngp.chainFunctions(
+        props.onLeft,
+        lngp.handleNavigation('left'),
+      ) as lng.KeyHandler,
+      onRight: lngp.chainFunctions(
+        props.onRight,
+        lngp.handleNavigation('right'),
+      ) as lng.KeyHandler,
+    })),
+  );
 }
 
 export function VirtualColumn<T>(props: VirtualProps<T>) {
-  return createVirtual(lngp.Column, props, {
-    onUp: lngp.chainFunctions(
-      props.onUp,
-      lngp.handleNavigation('up'),
-    ) as lng.KeyHandler,
-    onDown: lngp.chainFunctions(
-      props.onDown,
-      lngp.handleNavigation('down'),
-    ) as lng.KeyHandler,
-  });
+  return createVirtual(
+    lngp.Column,
+    props,
+    s.untrack(() => ({
+      onUp: lngp.chainFunctions(
+        props.onUp,
+        lngp.handleNavigation('up'),
+      ) as lng.KeyHandler,
+      onDown: lngp.chainFunctions(
+        props.onDown,
+        lngp.handleNavigation('down'),
+      ) as lng.KeyHandler,
+    })),
+  );
 }
