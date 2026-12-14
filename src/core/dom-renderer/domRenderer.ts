@@ -330,6 +330,21 @@ function applyLegacyObjectFit(
 }
 
 /**
+ * The style reset above sizes the <img> with object-fit again: fit the image it
+ * shows back in pixels. Done before a new `src` is set, so the previous image
+ * keeps its box while it fades out and the new one loads.
+ */
+function refitShownImage(
+  node: DOMNode,
+  srcPos: InstanceType<lng.TextureMap['SubTexture']>['props'] | null,
+): void {
+  const img = node.imgEl;
+  if (!srcPos && img && img.complete && img.naturalWidth) {
+    applyLegacyObjectFit(node, img, srcPos);
+  }
+}
+
+/**
  * The URL an <img> loads for an image source: a string as is; a Blob through
  * an object URL the node makes once and reuses while that Blob stays its
  * source; anything else (ImageData) null, as the DOM can't load it.
@@ -947,6 +962,7 @@ function updateNodeStyles(node: DOMNode | DOMText) {
         }
 
         node.imgEl.setAttribute('style', imgStyle + radiusStyle);
+        refitShownImage(node, srcPos);
 
         if (hasDivBgTint) {
           node.imgEl.style.visibility = 'hidden';
@@ -969,14 +985,6 @@ function updateNodeStyles(node: DOMNode | DOMText) {
             node.imgEl.style.opacity = '1';
             node.showBackgroundLayer();
           }
-        }
-        if (
-          !srcPos &&
-          node.imgEl.complete &&
-          useLegacyObjectFit() &&
-          node.imgEl.dataset.rawSrc === rawImgSrc
-        ) {
-          applyLegacyObjectFit(node, node.imgEl, srcPos);
         }
       } else {
         node.lazyImagePendingSrc = null;
@@ -1065,6 +1073,7 @@ function updateNodeStyles(node: DOMNode | DOMText) {
       }
 
       node.imgEl.setAttribute('style', imgStyle + radiusStyle);
+      refitShownImage(node, srcPos);
 
       if (isRenderStateInBounds(node.renderState)) {
         node.applyPendingImageSrc();
@@ -1082,14 +1091,6 @@ function updateNodeStyles(node: DOMNode | DOMText) {
           node.imageLoading = false;
           node.imgEl.style.opacity = '1';
         }
-      }
-      if (
-        !srcPos &&
-        node.imgEl.complete &&
-        useLegacyObjectFit() &&
-        node.imgEl.dataset.rawSrc === rawImgSrc
-      ) {
-        applyLegacyObjectFit(node, node.imgEl, srcPos);
       }
     } else {
       node.lazyImagePendingSrc = null;
