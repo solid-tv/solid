@@ -36,3 +36,18 @@ Config.domRendererEnabled = true;
 ```
 
 By completing both setup steps, your application will output an HTML DOM structure instead of utilizing the WebGL canvas.
+
+## Image fitting on old engines
+
+Images with a `resizeMode` (`contain`, `cover`) are fitted with CSS `object-fit` and `object-position`. Where the engine lacks them, the DOM Renderer sizes and places the image in pixels instead.
+
+Some engines support `object-fit` but paint a new `src` unfitted for a few frames before fitting it, so the image appears at one size and then jumps to another (seen on Chrome 38, webOS 3). Set `legacyObjectFit` in the renderer options to always fit images in pixels there:
+
+```ts
+Config.rendererOptions = {
+  ...Config.rendererOptions,
+  legacyObjectFit: true,
+};
+```
+
+Pixel fitting cuts a `cover` image to the node box with CSS `clip`. A node with a border radius still rounds the image, through its background layer.

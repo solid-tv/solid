@@ -302,30 +302,46 @@ function updateRenderStateIfNeeded(node: DOMNode | DOMText): void {
   }
 }
 
+/**
+ * Images are fitted with pixel sizes instead of `object-fit` when the browser
+ * lacks it, or when `rendererOptions.legacyObjectFit` asks for it: some old
+ * engines (e.g. Chrome 38 on webOS 3) support `object-fit` but paint a new
+ * `src` unfitted for a few frames.
+ */
+function useLegacyObjectFit(): boolean {
+  return (
+    !!Config.rendererOptions?.legacyObjectFit ||
+    !supportsObjectFit ||
+    !supportsObjectPosition
+  );
+}
+
 function applyLegacyObjectFit(
   node: DOMNode,
   img: HTMLImageElement,
   srcPos: InstanceType<lng.TextureMap['SubTexture']>['props'] | null,
 ): void {
+  if (!useLegacyObjectFit()) return;
   const resizeMode = node.props.textureOptions?.resizeMode;
-  const clipX =
-    resizeMode?.type !== 'contain' && resizeMode?.clipX
-      ? resizeMode?.clipX
-      : 0.5;
-  const clipY =
-    resizeMode?.type !== 'contain' && resizeMode?.clipY
-      ? resizeMode?.clipY
-      : 0.5;
-  computeLegacyObjectFit(
-    node,
-    img,
-    resizeMode,
-    clipX,
-    clipY,
-    srcPos,
-    supportsObjectFit,
-    supportsObjectPosition,
-  );
+  // Same alignment as the object-position used when object-fit is applied
+  const clipX = resizeMode?.clipX ?? 0.5;
+  const clipY = resizeMode?.clipY ?? 0.5;
+  computeLegacyObjectFit(node, img, resizeMode, clipX, clipY, srcPos);
+}
+
+/**
+ * The style reset above sizes the <img> with object-fit again: fit the image it
+ * shows back in pixels. Done before a new `src` is set, so the previous image
+ * keeps its box while it fades out and the new one loads.
+ */
+function refitShownImage(
+  node: DOMNode,
+  srcPos: InstanceType<lng.TextureMap['SubTexture']>['props'] | null,
+): void {
+  const img = node.imgEl;
+  if (!srcPos && img && img.complete && img.naturalWidth) {
+    applyLegacyObjectFit(node, img, srcPos);
+  }
 }
 
 /**
@@ -946,6 +962,7 @@ function updateNodeStyles(node: DOMNode | DOMText) {
         }
 
         node.imgEl.setAttribute('style', imgStyle + radiusStyle);
+        refitShownImage(node, srcPos);
 
         if (hasDivBgTint) {
           node.imgEl.style.visibility = 'hidden';
@@ -968,14 +985,6 @@ function updateNodeStyles(node: DOMNode | DOMText) {
             node.imgEl.style.opacity = '1';
             node.showBackgroundLayer();
           }
-        }
-        if (
-          !srcPos &&
-          node.imgEl.complete &&
-          (!supportsObjectFit || !supportsObjectPosition) &&
-          node.imgEl.dataset.rawSrc === rawImgSrc
-        ) {
-          applyLegacyObjectFit(node, node.imgEl, srcPos);
         }
       } else {
         node.lazyImagePendingSrc = null;
@@ -1064,6 +1073,7 @@ function updateNodeStyles(node: DOMNode | DOMText) {
       }
 
       node.imgEl.setAttribute('style', imgStyle + radiusStyle);
+      refitShownImage(node, srcPos);
 
       if (isRenderStateInBounds(node.renderState)) {
         node.applyPendingImageSrc();
@@ -1081,14 +1091,6 @@ function updateNodeStyles(node: DOMNode | DOMText) {
           node.imageLoading = false;
           node.imgEl.style.opacity = '1';
         }
-      }
-      if (
-        !srcPos &&
-        node.imgEl.complete &&
-        (!supportsObjectFit || !supportsObjectPosition) &&
-        node.imgEl.dataset.rawSrc === rawImgSrc
-      ) {
-        applyLegacyObjectFit(node, node.imgEl, srcPos);
       }
     } else {
       node.lazyImagePendingSrc = null;
