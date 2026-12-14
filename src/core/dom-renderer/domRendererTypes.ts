@@ -164,4 +164,14 @@ export interface DomRendererMainSettings {
    * `[top, right, bottom, left]` tuple.
    */
   boundsMargin?: number | [number, number, number, number];
+
+  /**
+   * Fit images with pixel sizes instead of CSS `object-fit` (default: false)
+   *
+   * @remarks
+   * Always on where `object-fit` or `object-position` is missing. Turn it on
+   * for engines that support `object-fit` but paint a new image unfitted for a
+   * few frames before fitting it, such as Chrome 38 (webOS 3).
+   */
+  legacyObjectFit?: boolean;
 }

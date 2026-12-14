@@ -302,30 +302,31 @@ function updateRenderStateIfNeeded(node: DOMNode | DOMText): void {
   }
 }
 
+/**
+ * Images are fitted with pixel sizes instead of `object-fit` when the browser
+ * lacks it, or when `rendererOptions.legacyObjectFit` asks for it: some old
+ * engines (e.g. Chrome 38 on webOS 3) support `object-fit` but paint a new
+ * `src` unfitted for a few frames.
+ */
+function useLegacyObjectFit(): boolean {
+  return (
+    !!Config.rendererOptions?.legacyObjectFit ||
+    !supportsObjectFit ||
+    !supportsObjectPosition
+  );
+}
+
 function applyLegacyObjectFit(
   node: DOMNode,
   img: HTMLImageElement,
   srcPos: InstanceType<lng.TextureMap['SubTexture']>['props'] | null,
 ): void {
+  if (!useLegacyObjectFit()) return;
   const resizeMode = node.props.textureOptions?.resizeMode;
-  const clipX =
-    resizeMode?.type !== 'contain' && resizeMode?.clipX
-      ? resizeMode?.clipX
-      : 0.5;
-  const clipY =
-    resizeMode?.type !== 'contain' && resizeMode?.clipY
-      ? resizeMode?.clipY
-      : 0.5;
-  computeLegacyObjectFit(
-    node,
-    img,
-    resizeMode,
-    clipX,
-    clipY,
-    srcPos,
-    supportsObjectFit,
-    supportsObjectPosition,
-  );
+  // Same alignment as the object-position used when object-fit is applied
+  const clipX = resizeMode?.clipX ?? 0.5;
+  const clipY = resizeMode?.clipY ?? 0.5;
+  computeLegacyObjectFit(node, img, resizeMode, clipX, clipY, srcPos);
 }
 
 /**
@@ -972,7 +973,7 @@ function updateNodeStyles(node: DOMNode | DOMText) {
         if (
           !srcPos &&
           node.imgEl.complete &&
-          (!supportsObjectFit || !supportsObjectPosition) &&
+          useLegacyObjectFit() &&
           node.imgEl.dataset.rawSrc === rawImgSrc
         ) {
           applyLegacyObjectFit(node, node.imgEl, srcPos);
@@ -1085,7 +1086,7 @@ function updateNodeStyles(node: DOMNode | DOMText) {
       if (
         !srcPos &&
         node.imgEl.complete &&
-        (!supportsObjectFit || !supportsObjectPosition) &&
+        useLegacyObjectFit() &&
         node.imgEl.dataset.rawSrc === rawImgSrc
       ) {
         applyLegacyObjectFit(node, node.imgEl, srcPos);

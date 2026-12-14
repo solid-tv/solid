@@ -47,7 +47,7 @@ export function getNodeLineHeight(props: {
   );
 }
 
-/** Legacy object-fit fall back for unsupported browsers */
+/** Fits the image with pixel sizes, for browsers where object-fit can't be used */
 export function computeLegacyObjectFit(
   node: DOMNode,
   img: HTMLImageElement,
@@ -55,10 +55,7 @@ export function computeLegacyObjectFit(
   clipX: number,
   clipY: number,
   srcPos: null | { x: number; y: number },
-  supportsObjectFit: boolean,
-  supportsObjectPosition: boolean,
 ) {
-  if (supportsObjectFit && supportsObjectPosition) return;
   const containerW = node.props.w || img.naturalWidth;
   const containerH = node.props.h || img.naturalHeight;
   const naturalW = img.naturalWidth || 1;
@@ -91,22 +88,32 @@ export function computeLegacyObjectFit(
     offsetX = -srcPos.x;
     offsetY = -srcPos.y;
   }
-  const styleParts = [
-    'position: absolute',
-    `width: ${Math.round(drawW)}px`,
-    `height: ${Math.round(drawH)}px`,
-    `left: ${Math.round(offsetX)}px`,
-    `top: ${Math.round(offsetY)}px`,
-    'display: block',
-    'pointer-events: none',
-  ];
-  img.style.removeProperty('object-fit');
-  img.style.removeProperty('object-position');
-  if (resizeMode?.type === 'none') {
-    styleParts[1] = `width: ${naturalW}px`;
-    styleParts[2] = `height: ${naturalH}px`;
+  const left = Math.round(offsetX);
+  const top = Math.round(offsetY);
+  const width = Math.round(drawW);
+  const height = Math.round(drawH);
+  // Only the box changes: opacity, transition and radius set by the renderer stay
+  const style = img.style;
+  style.position = 'absolute';
+  style.display = 'block';
+  style.pointerEvents = 'none';
+  style.width = `${width}px`;
+  style.height = `${height}px`;
+  style.left = `${left}px`;
+  style.top = `${top}px`;
+  style.right = 'auto';
+  style.bottom = 'auto';
+  style.removeProperty('object-fit');
+  style.removeProperty('object-position');
+  // An image larger than the node (cover) is cut to the node box, as object-fit does
+  if (left < 0 || top < 0 || width > containerW || height > containerH) {
+    style.setProperty(
+      'clip',
+      `rect(${-top}px, ${containerW - left}px, ${containerH - top}px, ${-left}px)`,
+    );
+  } else {
+    style.removeProperty('clip');
   }
-  img.setAttribute('style', styleParts.join('; ') + ';');
 }
 
 export function applySubTextureScaling(
