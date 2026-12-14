@@ -50,4 +50,4 @@ Config.rendererOptions = {
 };
 ```
 
-Pixel fitting cuts a `cover` image to the node box with CSS `clip`, so a border radius on the image is not kept on the cropped corners.
+Pixel fitting cuts a `cover` image to the node box with CSS `clip`. A node with a border radius still rounds the image, through its background layer.
