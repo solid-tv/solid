@@ -12,8 +12,8 @@ importers:
         specifier: ^2.0.5
         version: 2.0.5(solid-js@2.0.5)
       '@solidtv/renderer':
-        specifier: ^2.0.11
-        version: 2.0.11
+        specifier: ^2.1.0
+        version: 2.1.0
     devDependencies:
       '@lightningtv/vite-hex-transform':
         specifier: ^1.1.0
@@ -1284,8 +1284,8 @@ packages:
     peerDependencies:
       solid-js: ^2.0.5
 
-  '@solidtv/renderer@2.0.11':
-    resolution: {integrity: sha512-Yy5JxJl0YXjbu5vpKSYC1jijC8f+GTO00i+Dq53/KnNL/Jq30qFQZ2JSIvh8AWrniQHNLMpnf4SCk+k42hl2XA==}
+  '@solidtv/renderer@2.1.0':
+    resolution: {integrity: sha512-QTUpe21zPUb/2b8TtnLKte4ZFvWgvmA9dRYm6fim+xXYAZCeN2HaOKprLnqCJwOqB4+bCuLeXacJ9nFjZMYLDw==}
     engines: {node: '>= 18.0.0', npm: '>= 10.0.0', pnpm: '>= 10.17.0'}
 
   '@standard-schema/spec@1.1.0':
@@ -3630,7 +3630,7 @@ snapshots:
       seroval-plugins: 1.8.1(seroval@1.8.6)
       solid-js: 2.0.5
 
-  '@solidtv/renderer@2.0.11': {}
+  '@solidtv/renderer@2.1.0': {}
 
   '@standard-schema/spec@1.1.0': {}
 

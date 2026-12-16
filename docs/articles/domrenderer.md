@@ -4,6 +4,8 @@ SolidTV JS relies on WebGL or Canvas to deliver high-performance rendering acros
 
 When enabled, the DOM Renderer outputs standard HTML DOM elements instead of drawing to a canvas. This can offer advantages for particular target platforms that are highly optimized for HTML/CSS rendering.
 
+For a device without WebGL there is a second option: the renderer's own [Canvas2D build](/articles/canvasrenderer.md), which keeps the canvas and draws it with the 2D context.
+
 ## Enabling the DOM Renderer
 
 The renderer is chosen when the app is built, not while it runs. A build contains one of the two: the WebGL renderer by default, or the DOM renderer when your bundler resolves the `@solidtv/dom` condition. Nothing is set in application code.
@@ -46,7 +48,8 @@ A build made with the condition takes no WebGL renderer and no shader sources fr
 import { DOM_RENDERING } from '@solidtv/solid';
 
 if (!DOM_RENDERING) {
-  // WebGL only: register shaders, set up telemetry, ...
+  // @solidtv/renderer only (WebGL or Canvas2D): register shaders, set up
+  // telemetry, ...
 }
 ```
 

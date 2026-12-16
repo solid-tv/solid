@@ -3,6 +3,9 @@
 //
 //   pnpm test:webgl   (vitest run --config=vitest.webgl.config.ts)
 //
+// vitest.canvas.config.ts runs the same tests on the renderer's Canvas2D
+// build: pnpm test:canvas.
+//
 // Needs Playwright's Chromium: `npx playwright install chromium`.
 // The default `vitest run` (vitest.config.ts, jsdom) excludes tests/webgl.
 import { defineConfig } from 'vitest/config';
@@ -19,6 +22,8 @@ export default defineConfig({
     __enableInspector__: false,
     __emitBoundsEvents__: false,
     __enableCompressedTextures__: false,
+    // The WebGL build. Undefined, the bundle would hold both backends.
+    __renderCanvas__: false,
   },
   plugins: [
     solid({

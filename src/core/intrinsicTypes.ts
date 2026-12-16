@@ -66,7 +66,7 @@ export type FontLoadOptions = Omit<
   'atlasUrl' | 'atlasDataUrl'
 > & {
   type?: 'ssdf' | 'msdf';
-  // For web fonts (DOM renderer)
+  // For web fonts (the DOM renderer, and the renderer's Canvas2D build)
   fontUrl?: string;
   // For SDF fonts
   atlasUrl?: string;

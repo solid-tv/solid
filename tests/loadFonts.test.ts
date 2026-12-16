@@ -36,8 +36,17 @@ const sdfFont = {
   atlasDataUrl: 'Roboto.json',
 };
 
+// A web font: the DOM renderer's, and the renderer's Canvas2D build's.
+const webFont = {
+  fontFamily: 'Roboto',
+  fontUrl: 'Roboto.ttf',
+};
+
 async function freshInit() {
   vi.resetModules();
+  // Mocked again, or the backend module of the first import is kept: it
+  // reads the renderer's build flag when it is evaluated.
+  vi.doMock('#backend', () => import('../src/core/backend/webgl.js'));
   return import('../src/core/lightningInit.js');
 }
 
@@ -132,5 +141,34 @@ describe('loadFonts', () => {
     // One descriptor, one load — the renderer registers every name from it.
     expect(loadFont).toHaveBeenCalledTimes(1);
     expect(loadFont).toHaveBeenCalledWith('sdf', aliased);
+  });
+
+  // An app lists both kinds; each build of the renderer has one and rejects
+  // the other's, so only the build's own reach its loadFont.
+  it('WebGL build: attaches the SDF fonts and skips the web fonts', async () => {
+    const init = await freshInit();
+    init.startLightningRenderer({}, document.createElement('div'));
+
+    await init.loadFonts([sdfFont, webFont]);
+
+    expect(loadFont).toHaveBeenCalledTimes(1);
+    expect(loadFont).toHaveBeenCalledWith('sdf', sdfFont);
+  });
+
+  it('Canvas2D build (__renderCanvas__): attaches the web fonts and skips the SDF fonts', async () => {
+    // The app's bundler defines it; here it is read as a global.
+    vi.stubGlobal('__renderCanvas__', true);
+    try {
+      const init = await freshInit();
+
+      const pending = init.loadFonts([sdfFont, webFont]);
+      init.startLightningRenderer({}, document.createElement('div'));
+      await pending;
+
+      expect(loadFont).toHaveBeenCalledTimes(1);
+      expect(loadFont).toHaveBeenCalledWith('canvas', webFont);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
