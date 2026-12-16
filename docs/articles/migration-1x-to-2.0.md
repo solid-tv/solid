@@ -498,6 +498,12 @@ Beyond Solid itself:
   `if (!DOM_RENDERING)`: the DOM renderer has no such method, and an
   unguarded call throws in a DOM build. What the app itself imports from
   `@solidtv/renderer` can also stay in a DOM bundle.
+- **`@solidtv/renderer` 2.1 is required, and it has a build flag to define.**
+  Add `__renderCanvas__: false` to your bundler's `define` for a WebGL build:
+  left undefined, the bundle also holds the renderer's Canvas2D backend.
+  `__renderCanvas__: true` builds the app for a device without WebGL
+  ([Canvas2D Build](/articles/canvasrenderer.md)); `loadFonts` then loads
+  the `fontUrl` web fonts and skips the SDF ones.
 - **The task queue runs one task per `Config.taskDelay`.** `scheduleTask`
   used to start a timer for every call, so tasks ran in bursts, and one whose
   timer was already running ran even after a key press paused the queue. A

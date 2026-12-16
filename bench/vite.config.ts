@@ -154,6 +154,8 @@ export default defineConfig({
     __emitBoundsEvents__: false,
     __enableCompressedTextures__: false,
     __renderTextBatching__: true,
+    // Renderer 2.1: the WebGL build alone, not both backends.
+    __renderCanvas__: false,
     // Arms A and B (1.6.4) read this; arm C takes its backend from the
     // resolve conditions below (no `@solidtv/dom`: WebGL).
     SOLIDTV_DOM_RENDERING: false,

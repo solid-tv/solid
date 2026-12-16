@@ -28,15 +28,17 @@ define: {
       __enableCompressedTextures__: false,
       __renderTextBatching__: true,
       __emitBoundsEvents__: false,
+      __renderCanvas__: false, // renderer 2.1: true for the Canvas2D build
     },
 ```
 
 **Leaving a flag undefined is not the same as setting it to its default.** An
 undefined global leaves a runtime `typeof` check that no bundler can fold, so the
 guarded branch — and every module it imports — stays in the bundle even when the
-flag's default is `false`. Defining all five is worth roughly 11.6 kB minified
-(3.7 kB gzipped) on a WebGL build, most of it from `__enableCompressedTextures__`
-dropping the PVR/KTX/ASTC parser.
+flag's default is `false`. Defining the first five is worth roughly 11.6 kB
+minified (3.7 kB gzipped) on a WebGL build, most of it from
+`__enableCompressedTextures__` dropping the PVR/KTX/ASTC parser, and defining
+`__renderCanvas__` saves another 24.5 kB minified (7.3 kB gzipped).
 
 > Note for esbuild users: esbuild does not do the cross-module constant
 > propagation this relies on, so the constants fold but the dead branches and
@@ -88,6 +90,14 @@ branch, not to turn anything off.
 
 Gates the `inViewport` / `outOfViewport` node events. Set it to `true` if your app
 listens to them — see [Events](/essentials/events.md).
+
+### `__renderCanvas__`
+
+**Type:** `boolean` | **Default:** `false` | **Since:** renderer 2.1
+
+Picks the build of the renderer. `false` is the WebGL build with SDF text. `true` is the Canvas2D build, for devices without WebGL: it draws with the 2D context and web fonts, and holds no WebGL code. See [Canvas2D Build](/articles/canvasrenderer.md) for fonts, shaders and what draws differently.
+
+Define it either way. Undefined, the app draws with WebGL but the bundle keeps both backends, their text and their shaders: about 24.5 kB minified (7.3 kB gzipped).
 
 ## Removed flags
 

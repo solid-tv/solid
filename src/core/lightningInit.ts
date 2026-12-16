@@ -17,8 +17,9 @@ export let renderer: lng.RendererMain | DOMRendererMain;
 
 export const getRenderer = () => renderer;
 
-// @solidtv/renderer 2.0 has one engine (WebGL) and one text engine (SDF), so
-// these settings are gone; apps written for 1.x still pass them.
+// @solidtv/renderer 2.x has one engine and one text engine per build (WebGL
+// and SDF, or Canvas2D and web fonts under `__renderCanvas__`), so these
+// settings are gone; apps written for 1.x still pass them.
 const REMOVED_SETTINGS = ['renderEngine', 'fontEngines'];
 
 const warned: { [message: string]: true | undefined } = {};

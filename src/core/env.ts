@@ -4,7 +4,7 @@ export const isDev = !!(import.meta.env && import.meta.env.DEV);
  * Whether this build draws with the DOM renderer instead of
  * `@solidtv/renderer`. The build's choice, not a run-time one: `#backend`
  * resolves to the DOM backend under the `@solidtv/dom` resolve condition
- * (package.json `imports`), and to WebGL otherwise.
+ * (package.json `imports`), and to `@solidtv/renderer` otherwise.
  */
 export { DOM_RENDERING } from '#backend';
 

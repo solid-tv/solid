@@ -1,13 +1,21 @@
 /// <reference types="vite/client" />
-// Shared setup for the real-renderer tests (vitest.webgl.config.ts): one
-// @solidtv/renderer instance (WebGL, SDF text) per test file, with the Lato
-// MSDF font loaded before anything renders.
+// Shared setup for the real-renderer tests: one @solidtv/renderer instance
+// per test file. vitest.webgl.config.ts runs them on the WebGL build, with
+// the Lato MSDF font loaded before anything renders; vitest.canvas.config.ts
+// on the Canvas2D build, with the browser's own sans-serif.
 import { RendererMain } from '@solidtv/renderer';
 import { Config, createRenderer, loadFonts } from '@solidtv/solid';
 import latoData from './fonts/Lato-Regular.msdf.json?url';
 import latoAtlas from './fonts/Lato-Regular.msdf.png?url';
 
-export const FONT_FAMILY = 'Lato';
+// The renderer's build flag: each config defines it.
+declare const __renderCanvas__: boolean;
+
+/** Whether this run draws with the renderer's Canvas2D build. */
+export const CANVAS: boolean = __renderCanvas__;
+
+// The Canvas2D build has no SDF text; `sans-serif` is there without a load.
+export const FONT_FAMILY = CANVAS ? 'sans-serif' : 'Lato';
 
 /** The font every test lays text out with. */
 export function latoFont(fontFamily: string) {
@@ -25,26 +33,36 @@ Config.fontSettings = { fontFamily: FONT_FAMILY, fontSize: 30 };
 const root = document.createElement('div');
 document.body.appendChild(root);
 
-// Renderer 2.x is WebGL with SDF text only: no engines to pass.
+// The build picks the engine and the text engine: none to pass.
 Config.rendererOptions = {
   appWidth: 1920,
   appHeight: 1080,
 };
 
 // Called before createRenderer, as apps do: the download overlaps the boot.
-const fontsReady = loadFonts([latoFont(FONT_FAMILY)]);
+// The Canvas2D run lists it too, as an app built for both does: Solid skips
+// an SDF font there, and the promise resolves all the same.
+const fontsReady = loadFonts([latoFont('Lato')]);
 
 const created = createRenderer(Config.rendererOptions, root);
 
-// The point of these tests: the WebGL renderer, not the DOM one.
+// The point of these tests: @solidtv/renderer, not the DOM renderer, and the
+// build of it this run's config asked for.
 if (!(created.renderer instanceof RendererMain)) {
   throw new Error('tests/webgl must run on @solidtv/renderer, not the DOM');
+}
+const renderMode = created.renderer.getCapabilities().renderMode;
+if (renderMode !== (CANVAS ? 'canvas' : 'webgl')) {
+  throw new Error(
+    `__renderCanvas__ is ${CANVAS}, but the renderer draws with ${renderMode}`,
+  );
 }
 
 export const render = created.render;
 export const renderer: RendererMain = created.renderer;
 
-// Resolves once the description and the atlas are in (FontRegistry).
+// Resolves once the description and the atlas are in (FontRegistry); at once
+// in the Canvas2D run.
 await fontsReady;
 
 let frames = 0;

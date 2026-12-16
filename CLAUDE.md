@@ -20,6 +20,8 @@ npm run build          # Clean build (rm -rf dist && tsc + copy jsx-runtime.d.ts
 npm run tsc            # TypeScript compile only
 npm test               # Run vitest (jsdom, non-watch)
 npm run test:browser   # Run vitest in Playwright/Chromium
+npm run test:webgl     # tests/webgl on the real renderer (headless Chromium, WebGL build)
+npm run test:canvas    # The same tests on the renderer's Canvas2D build
 npm run lint           # Prettier check + oxlint
 npm run lint:fix       # Auto-fix both
 npm run release        # release-it (bumps version, tags, publishes to npm, creates GitHub release)
@@ -40,6 +42,7 @@ Run a single test file: `npx vitest tests/flex.spec.ts`
 ### Build-Time Globals
 
 - `SOLIDTV_DISABLE_SHADERS` — disables shader processing
+- `__renderCanvas__` — `@solidtv/renderer`'s build flag: `true` is its Canvas2D build (2D context, web fonts), anything else WebGL and SDF text. The renderer reads it; in this package only `src/core/backend/webgl.ts` does, to hand `loadFonts`' web fonts (`fontUrl`) or SDF fonts to the renderer. An app defines it in its bundler (`docs/articles/canvasrenderer.md`).
 - `__DEV__` — `@solidtv/renderer`'s development flag (inspector on by default, `?` for a missing glyph, assertions). This package's source does not read it: its own `isDev` is `import.meta.env.DEV` (`src/core/env.ts`). Apps, tests and the bench still define it, for the renderer.
 
 ### Entry Points (package exports)
@@ -63,7 +66,7 @@ Tests use jsdom with the `@solidtv/dom` resolve condition (DOM renderer). `tests
 
 The `@solidtv/source` custom import condition resolves to source `.ts` files instead of compiled `.js` — used in vitest and vite configs for dev/test.
 
-The `@solidtv/dom` condition builds for the DOM renderer instead of WebGL. `#backend` (package.json `imports`) resolves to `src/core/backend/dom.ts` under it and to `webgl.ts` otherwise, so a bundle holds one backend; `DOM_RENDERING` is that module's constant. There is no run-time switch.
+The `@solidtv/dom` condition builds for the DOM renderer instead of WebGL. `#backend` (package.json `imports`) resolves to `src/core/backend/dom.ts` under it and to `webgl.ts` otherwise, so a bundle holds one backend; `DOM_RENDERING` is that module's constant. There is no run-time switch. `webgl.ts` is the `@solidtv/renderer` backend, whichever of the renderer's two builds (`__renderCanvas__`) the app bundles.
 
 ## Framework Rules (from AI_CODING_GUIDELINES.md)
 

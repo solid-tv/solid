@@ -55,6 +55,7 @@
   - [Boosting SolidTV Performance by 50%](/articles/boostingperf.md)
   - [SolidTV / Blits Framework Comparison](/articles/solidvsblits.md)
   - [DOM Renderer](/articles/domrenderer.md)
+  - [Canvas2D Build](/articles/canvasrenderer.md)
   - [SolidTV Renderer](/articles/solidtv_renderer.md)
 - Build & Deploy
   - [Building for TVs](/deploy/build.md)
