@@ -45,7 +45,7 @@ Config.fontSettings.fontSize = 30;
 
 ### SDF and Canvas2d
 
-Compared to SolidTV 2, texts have improved a lot in SolidTV, thanks to the SDF (Signed Distance Field) Text renderer. With the SDF text renderer, texts appear a lot _sharper_ on screen. The SDF technique also allows for better scaling of texts, without them becoming blurry. In general, it's recommended to use the SDF text renderer, but SolidTV still has a Canvas2d text renderer as a backup, and you can use both text renderers within the same App.
+Compared to SolidTV 2, texts have improved a lot in SolidTV, thanks to the SDF (Signed Distance Field) Text renderer. With the SDF text renderer, texts appear a lot _sharper_ on screen. The SDF technique also allows for better scaling of texts, without them becoming blurry. The WebGL build of the renderer draws SDF text only. Its Canvas2D build, for devices without WebGL, draws web fonts (`.ttf`, `.woff`) with the browser's own text instead. A build has one of the two: see [Canvas2D Build](/articles/canvasrenderer.md) for loading fonts for both.
 
 ### Using Custom Fonts
 

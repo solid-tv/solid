@@ -12,7 +12,7 @@ import {
   ShaderShadowProps,
 } from './shaders.js';
 import { EventHandlers, DefaultKeyMap, FocusNode } from './focusKeyTypes.js';
-import type { JSXElement } from 'solid-js';
+import type { Element as JSXElement } from 'solid-js';
 
 export type AnimationSettings = Partial<lngr.AnimationSettings>;
 
@@ -66,7 +66,7 @@ export type FontLoadOptions = Omit<
   'atlasUrl' | 'atlasDataUrl'
 > & {
   type?: 'ssdf' | 'msdf';
-  // For web fonts (DOM renderer)
+  // For web fonts (the DOM renderer, and the renderer's Canvas2D build)
   fontUrl?: string;
   // For SDF fonts
   atlasUrl?: string;

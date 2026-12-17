@@ -1,7 +1,7 @@
 import * as v from 'vitest';
 import * as lng from '@solidtv/solid';
 import { renderer, waitForUpdate } from './setup.js';
-import States from '../src/core/states.ts';
+import { createStates } from '../src/core/states.ts';
 
 v.describe('State Specificity', () => {
   v.test('Applies states in the order defined by Config.stateOrder', async () => {
@@ -129,9 +129,9 @@ v.describe('States copies a list by index', () => {
     'merge replaces the list in place, from an array or another States',
     () => {
       let changes = 0;
-      const states = new States(() => changes++, ['$a', '$b', '$c']);
+      const states = createStates(() => changes++, ['$a', '$b', '$c']);
 
-      v.expect(states.merge(new States(() => {}, ['$x']))).toBe(states);
+      v.expect(states.merge(createStates(() => {}, ['$x']))).toBe(states);
       v.expect([...states]).toEqual(['$x']);
 
       states.merge(['$p', '$q', '$r', '$s']);
@@ -145,20 +145,60 @@ v.describe('States copies a list by index', () => {
   );
 
   v.test('a self-merge clears the list', () => {
-    const states = new States(() => {}, ['$p', '$q']);
+    const states = createStates(() => {}, ['$p', '$q']);
     v.expect(states.merge(states)).toBe(states);
     v.expect(states.length).toBe(0);
   });
 
   v.test('merge and the constructor read the list without iterating it', () => {
-    const states = new States(
+    const states = createStates(
       () => {},
       noIterator(['$a', '$b'] as lng.DollarString[]),
     );
-    v.expect(states).toBeInstanceOf(States);
     v.expect([...states]).toEqual(['$a', '$b']);
 
-    states.merge(noIterator(new States(() => {}, ['$x'])));
+    states.merge(noIterator(createStates(() => {}, ['$x'])));
     v.expect([...states]).toEqual(['$x']);
+  });
+});
+
+v.describe('States is a plain Array', () => {
+  // V8's fast push and pop take only an Array of the initial prototype; on an
+  // Array subclass the generic path drops the backing store when the list
+  // empties, and the next add allocates a new one (76 bytes per focus change).
+  v.test('of the initial prototype, its methods own and non-enumerable', () => {
+    const states = createStates(() => {}, ['$a']);
+    v.expect(Object.getPrototypeOf(states)).toBe(Array.prototype);
+    v.expect(Array.isArray(states)).toBe(true);
+    v.expect(Object.keys(states)).toEqual(['0']);
+    const keys: string[] = [];
+    for (const k in states) keys.push(k);
+    v.expect(keys).toEqual(['0']);
+  });
+
+  v.test(
+    'emptied and refilled, it keeps its methods and calls onChange',
+    () => {
+      const onChange = v.vi.fn();
+      const states = createStates(onChange);
+      states.add('$focus');
+      states.remove('$focus');
+      v.expect(states.length).toBe(0);
+      states.add('$focus');
+      v.expect([...states]).toEqual(['$focus']);
+      v.expect(onChange).toHaveBeenCalledTimes(3);
+      states.merge(['$a', '$b']);
+      states.merge([]);
+      v.expect(states.length).toBe(0);
+      v.expect(states.has('$a')).toBe(false);
+    },
+  );
+
+  v.test('a node gives one: `node.states` reads as an array of its names', () => {
+    const node = new lng.ElementNode('view');
+    node.states = ['$a', '$b'];
+    v.expect(Object.getPrototypeOf(node.states)).toBe(Array.prototype);
+    v.expect(node.states.slice()).toEqual(['$a', '$b']);
+    v.expect(node.states.has('a')).toBe(true);
   });
 });

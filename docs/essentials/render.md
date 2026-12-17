@@ -45,7 +45,7 @@ Config.rendererOptions = {
 render(() => <text>Hello World</text>);
 ```
 
-`@solidtv/renderer` 2.0 draws with WebGL and SDF text only, so there is no render engine or font engine to pick and no `@solidtv/renderer/webgl` entry to import. The renderer needs two things from the app before it draws: an SDF font for every font family it names, and each shader type registered under the name it is used by.
+`@solidtv/renderer` 2.x draws with WebGL and SDF text, so there is no render engine or font engine to pick and no `@solidtv/renderer/webgl` entry to import. The renderer needs two things from the app before it draws: an SDF font for every font family it names, and each shader type registered under the name it is used by. A device without WebGL takes the renderer's other build, chosen when the app is bundled: see [Canvas2D Build](/articles/canvasrenderer.md).
 
 ```jsx
 import { createRenderer, loadFonts } from '@solidtv/solid';
@@ -55,6 +55,7 @@ const { renderer, render } = createRenderer();
 
 // A web font (.ttf, fontUrl) does not draw on the WebGL renderer: convert it
 // to an MSDF or SSDF atlas and load that, for every family the app uses.
+// (The Canvas2D build is the reverse: it draws the fontUrl fonts only.)
 loadFonts([
   {
     type: 'msdf',
@@ -129,8 +130,8 @@ For the latest renderer options read the official [renderer documentation](https
 #### Removed renderer settings
 
 - **renderOnlyInViewport**: removed in renderer 1.8. Its `true` behavior is now unconditional — the renderer always draws only what is in view.
-- **renderEngine** and **fontEngines**: removed in renderer 2.0. WebGL and SDF text are the only engines. Solid drops them from the options before it creates the renderer and logs one `console.warn` for each in every build (not only in development), so an app that still sets them keeps working; delete them.
-- **`renderer.stage.shManager`**: removed in renderer 2.0 (`renderer.registerShaderType(name, type)` replaces `renderer.stage.shManager.registerShaderType(name, type)`). Solid keeps `stage.shManager` working on the WebGL renderer and logs one `console.warn` the first time it is read; change the call.
+- **renderEngine** and **fontEngines**: removed in renderer 2.0. The build picks the engines: WebGL and SDF text, or Canvas 2D and web fonts when the app is bundled with `__renderCanvas__: true` ([Canvas2D Build](/articles/canvasrenderer.md)). Solid drops them from the options before it creates the renderer and logs one `console.warn` for each in every build (not only in development), so an app that still sets them keeps working; delete them.
+- **`renderer.stage.shManager`**: removed in renderer 2.0 (`renderer.registerShaderType(name, type)` replaces `renderer.stage.shManager.registerShaderType(name, type)`). Solid keeps `stage.shManager` working on `@solidtv/renderer` and logs one `console.warn` the first time it is read; change the call.
 
 ### Additional Solid-Specific Configurations
 
@@ -139,7 +140,7 @@ Besides `rendererOptions`, the `Config` object exposes several properties specif
 - **debug**: `boolean` (Default: `false`)
   Enables general debug logging.
 - **focusDebug**: `boolean` (Default: `false`)
-  Logs focus management events to help debug spatial navigation.
+  Logs focus management events to help debug spatial navigation. Development builds only.
 - **keyDebug**: `boolean` (Default: `false`)
   Logs all key input events.
 - **animationsEnabled**: `boolean` (Default: `true`)
@@ -154,12 +155,10 @@ Besides `rendererOptions`, the `Config` object exposes several properties specif
   Maps font-weight names to specific font files or numeric values (e.g., `{ thin: 100, bold: 700 }`).
 - **taskDelay**: `number`
   Delay interval in milliseconds for the Task Scheduler.
-  - _Default_: `50`
+  - _Default_: `16`
 - **focusStateKey**: `string`
   The property key used to identify the focused state styling.
   - _Default_: `'$focus'`
-- **domRendererEnabled**: `boolean` (Default: `false`)
-  Whether the DOM renderer should be used instead of the SolidTV WebGL renderer.
 - **simpleAnimationsEnabled**: `boolean`
   Allows simple CSS-like transition properties without full engine overhead.
 - **throttleInput**: `number`

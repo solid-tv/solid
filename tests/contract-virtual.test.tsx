@@ -1417,3 +1417,51 @@ v.describe('VirtualRow/VirtualColumn: offset with scroll="always"', () => {
     },
   );
 });
+
+// Solid 2.0: the effect that follows `selected` and the one that follows the
+// items run in the same flush, and a signal written by the first is not yet
+// readable by the second.
+v.describe('VirtualRow: new items and a new selected in one tick', () => {
+  v.it('goes to the selected item of the new list, and the next press moves on from there', async () => {
+    const [each, setEach] = s.createSignal(twelve);
+    const [sel, setSel] = s.createSignal(0);
+    let row!: lng.ElementNode;
+    dispose = await mount(() => (
+      <view width={1920} height={1080}>
+        <VirtualRow
+          ref={row}
+          autofocus
+          x={50}
+          each={each()}
+          selected={sel()}
+          displaySize={4}
+        >
+          {(item) => <Item item={item()} />}
+        </VirtualRow>
+      </view>
+    ));
+    await press(
+      'ArrowRight',
+      'ArrowRight',
+      'ArrowRight',
+      'ArrowRight',
+      'ArrowRight',
+      'ArrowRight',
+      'ArrowRight',
+      'ArrowRight',
+    );
+    v.expect([focusedId(), row.cursor]).toEqual(['v8', 8]);
+
+    setSel(8);
+    s.flush();
+    await flush();
+    setEach(Array.from({ length: 12 }, (_, i) => 100 + i));
+    setSel(0);
+    s.flush();
+    await flush();
+    v.expect([focusedId(), row.cursor]).toEqual(['v100', 0]);
+
+    await press('ArrowRight');
+    v.expect([focusedId(), row.cursor]).toEqual(['v101', 1]);
+  });
+});

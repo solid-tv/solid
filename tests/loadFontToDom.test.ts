@@ -1,5 +1,16 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  afterAll,
+  vi,
+} from 'vitest';
 import { loadFontToDom } from '../src/core/dom-renderer/domRenderer.js';
+import { DOM_RENDERING } from '../src/core/env.js';
+// The observer stand-ins a DOMRendererMain needs in jsdom.
+import './setup.js';
 
 // The renderer's font descriptors accept `fontFamily` as an array to register
 // one file under several names. Passing that array straight to `FontFace`
@@ -104,6 +115,48 @@ describe('loadFontToDom', () => {
     // Give the rejection a turn to surface if it were unhandled.
     await new Promise((r) => setTimeout(r, 0));
     expect(added.map((f) => f.family)).toEqual(['Roboto']);
+  });
+
+  // loadFonts() in a DOM build, which the jsdom suite is (`#backend` under
+  // the `@solidtv/dom` condition): the font goes to the document at once, and
+  // nothing waits for a renderer.
+  describe.runIf(DOM_RENDERING)('through loadFonts', () => {
+    const roboto = { fontFamily: 'Roboto', fontUrl: 'roboto.woff2' };
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+
+    // loadFonts() tells the two cases apart by lightningInit's module-level
+    // `renderer`: each case imports a fresh module.
+    async function freshInit() {
+      vi.resetModules();
+      return import('../src/core/lightningInit.js');
+    }
+
+    // Leave the module registry clean for any test file that loads afterwards.
+    afterAll(() => {
+      vi.resetModules();
+    });
+
+    it('registers the font and resolves before a renderer exists', async () => {
+      const init = await freshInit();
+
+      let settled = false;
+      void init.loadFonts([roboto]).then(() => {
+        settled = true;
+      });
+
+      expect(added.map((f) => f.family)).toEqual(['Roboto']);
+      await flush();
+      expect(settled).toBe(true);
+    });
+
+    it('registers the font when the renderer already exists', async () => {
+      const init = await freshInit();
+      init.startLightningRenderer({}, document.createElement('div'));
+
+      await init.loadFonts([roboto]);
+
+      expect(added.map((f) => f.family)).toEqual(['Roboto']);
+    });
   });
 });
 

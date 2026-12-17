@@ -82,9 +82,11 @@ describe('contract: text children concatenated from several JSX expressions', ()
       </text>
     ));
     setName('Zed');
+    s.flush();
     expect(t.text).toBe('Hello Zed and Ann');
     expect(raw(t).text).toBe('Hello Zed and Ann');
     setOther('Kim');
+    s.flush();
     expect(t.text).toBe('Hello Zed and Kim');
     expect(raw(t).text).toBe('Hello Zed and Kim');
     dispose();
@@ -98,6 +100,7 @@ describe('contract: text children concatenated from several JSX expressions', ()
     const dispose = renderer.render(() => <text ref={t}>Count {n()}!</text>);
     expect(t.text).toBe('Count 1!');
     setN(22);
+    s.flush();
     expect(t.text).toBe('Count 22!');
     expect(raw(t).text).toBe('Count 22!');
     dispose();
@@ -114,9 +117,11 @@ describe('contract: text children concatenated from several JSX expressions', ()
     ));
     expect(t.text).toBe('AC');
     setShow(true);
+    s.flush();
     expect(t.text).toBe('ABC');
     expect(raw(t).text).toBe('ABC');
     setShow(false);
+    s.flush();
     expect(t.text).toBe('AC');
     dispose();
   });
@@ -383,7 +388,9 @@ describe('contract: text props reach the renderer node (el.lng)', () => {
       </view>
     ));
     setSpacing(5);
+    s.flush();
     setLines(3);
+    s.flush();
     expect(raw(t).letterSpacing).toBe(5);
     expect(raw(t).maxLines).toBe(3);
     dispose();
@@ -472,6 +479,7 @@ describe('contract: font defaults from Config.fontSettings', () => {
     ));
     expect(raw(t).fontFamily).toBe('Roboto700');
     setFamily('Ubuntu');
+    s.flush();
     expect(raw(t).fontFamily).toBe('Ubuntu700');
     expect(t.fontFamily).toBe('Ubuntu');
     dispose();
@@ -748,6 +756,7 @@ describe('contract: text in a flex container (DOM renderer)', () => {
     expect(count).toBe(1);
 
     setLabel('Hello world');
+    s.flush();
     expect(t.text).toBe('Hello world');
     expect(last.x).toBe(60); // stale until the renderer re-measures
     await waitForUpdate();
@@ -801,6 +810,7 @@ describe('contract: text in a flex container (DOM renderer)', () => {
     const before = count;
 
     setLabel('Hello there, a much longer title');
+    s.flush();
     await waitForUpdate();
     expect(count).toBe(before);
     expect(last.x).toBe(310);
@@ -867,6 +877,7 @@ describe('contract: text in a flex container (DOM renderer)', () => {
     // grown width was the item's base on the next pass, so it kept 490 and
     // the row overflowed (200 + 490 = 690 > 600).
     setLabel('Flex Grow Longer!!');
+    s.flush();
     await waitForUpdate();
     await nextTask();
     expect(t.width).toBe(180);
@@ -875,6 +886,7 @@ describe('contract: text in a flex container (DOM renderer)', () => {
 
     // A shorter text lets it grow again.
     setLabel('Flex');
+    s.flush();
     await waitForUpdate();
     await nextTask();
     expect(grow.x).toBe(60);
@@ -948,6 +960,7 @@ describe('contract: Solid measures text before flex (1.7, stream T)', () => {
     count = 0;
 
     setLabel('Hello world');
+    s.flush();
     expect(last.x).toBe(60); // not synchronously
     await microtask();
     // Until 1.7: after the DOM renderer's own re-measure (a timer) and its
@@ -975,6 +988,7 @@ describe('contract: Solid measures text before flex (1.7, stream T)', () => {
     expect(last.x).toBe(60);
 
     setLabel('Hello world');
+    s.flush();
     row.updateLayout();
     expect(last.x).toBe(120);
     dispose();
@@ -995,6 +1009,7 @@ describe('contract: Solid measures text before flex (1.7, stream T)', () => {
     count = 0;
 
     setLabel('World'); // 5 characters, as before
+    s.flush();
     await nextTask();
     expect(count).toBe(0);
     expect(last.x).toBe(60);
@@ -1032,6 +1047,7 @@ describe('contract: Solid measures text before flex (1.7, stream T)', () => {
     const step = async (change: () => void, x: number, height: number) => {
       count = 0;
       change();
+      s.flush();
       await microtask();
       expect([last.x, row.height, count]).toEqual([x, height, 1]);
     };
@@ -1068,6 +1084,7 @@ describe('contract: Solid measures text before flex (1.7, stream T)', () => {
     count = 0;
 
     setWidth(100); // two lines
+    s.flush();
     await microtask();
     expect(last.y).toBe(40);
     expect(count).toBe(1);
@@ -1089,6 +1106,7 @@ describe('contract: Solid measures text before flex (1.7, stream T)', () => {
       </view>
     ));
     setLabel('Hello again');
+    s.flush();
     expect(measure).not.toHaveBeenCalled();
     await microtask();
     expect(measure).toHaveBeenCalledTimes(1);
@@ -1129,6 +1147,7 @@ describe('contract: Solid measures text before flex (1.7, stream T)', () => {
     expect(heard).toEqual([{ w: 50, h: 20 }]);
 
     setLabel('Hello world');
+    s.flush();
     await microtask();
     expect(last.x).toBe(120); // Solid measured and laid out first
     await nextTask(); // the DOM renderer's re-measure timer
@@ -1182,6 +1201,7 @@ describe('contract: Solid measures text before flex (1.7, stream T)', () => {
     expect(last.y).toBe(20); // one line of 180
 
     setContain('width'); // two lines of 100
+    s.flush();
     await microtask();
     expect(last.y).toBe(40);
     dispose();

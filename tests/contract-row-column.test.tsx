@@ -432,6 +432,7 @@ v.describe('Row and Column: selected', () => {
       changed.mockClear();
 
       setSel(6);
+      s.flush();
       await flush();
       v.expect([row.selected, focusedId(), row.x]).toEqual([6, 'c3', -1290]);
       v.expect(changed).not.toHaveBeenCalled();
@@ -445,6 +446,7 @@ v.describe('Row and Column: selected', () => {
       // to the left) and scrollRow sees idx === lastIdx and does not scroll, so
       // c0 stays off screen at x = -1720.
       setSel(0);
+      s.flush();
       await flush();
       v.expect([row.selected, focusedId()]).toEqual([0, 'c7']);
       await press('ArrowLeft');
@@ -474,6 +476,7 @@ v.describe('Row and Column: selected', () => {
       // handler re-scrolls as if first shown ('always': x = -childX), past the
       // clamp that auto scrolling applied. Current behaviour.
       setCount(11);
+      s.flush();
       await flush();
       v.expect([row.selected, focusedId(), row.x]).toEqual([8, 'c8', -3440]);
     },
@@ -496,6 +499,7 @@ v.describe('Row and Column: selected', () => {
       await press(...Array.from({ length: 8 }, () => 'ArrowRight'));
       v.expect([row.selected, row.x]).toEqual([8, -2410]);
       setCount(11);
+      s.flush();
       await flush();
       v.expect([row.selected, row.x]).toEqual([8, -2410]);
     },
@@ -922,6 +926,7 @@ v.describe('Row and Column: transitions and throttleInput', () => {
       // A new base transition from the app gives new merged objects, again
       // one per direction.
       setBase({ alpha: true });
+      s.flush();
       await press('ArrowRight');
       const right2 = row.transition;
       v.expect(right2).toEqual({

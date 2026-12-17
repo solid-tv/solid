@@ -1381,6 +1381,7 @@ describe('contract: flex through the renderer', () => {
     expect(outer.height).toBe(50);
 
     setExtra(true);
+    s.flush();
     await waitForUpdate();
     expect(innerA.width).toBe(150);
     expect(innerA.height).toBe(80);
@@ -1389,6 +1390,7 @@ describe('contract: flex through the renderer', () => {
     expect(outer.height).toBe(80);
 
     setExtra(false);
+    s.flush();
     await waitForUpdate();
     expect(innerA.width).toBe(100);
     expect(innerB.x).toBe(110);
@@ -1528,11 +1530,14 @@ describe('contract: flex through the renderer', () => {
     await waitForUpdate();
     expect(moving.x).toBe(50);
     setTransition({ x: { duration: 1000 } });
+    s.flush();
     const animate = vi.spyOn(moving, 'animate');
 
     setW(100);
+    s.flush();
     row.updateLayout(); // moving: 50 -> 100, animated; it still reads 50
     setW(50);
+    s.flush();
     row.updateLayout(); // back to 50 before any animation frame
     // The second layout retargets the animation (before 1.7 every layout
     // wrote): skipping it because x still reads 50 would leave it on 100.
@@ -1568,11 +1573,14 @@ describe('contract: flex through the renderer', () => {
     await waitForUpdate();
     expect(grow.width).toBe(230);
     setTransition({ width: { duration: 1000 } });
+    s.flush();
     const animate = vi.spyOn(grow, 'animate');
 
     setW(100);
+    s.flush();
     row.updateLayout(); // 230 -> 190, animated; it still reads 230
     setW(280);
+    s.flush();
     row.updateLayout(); // no space left: back to its own 50
     expect(animate.mock.calls.map((c) => c[0])).toEqual([
       { w: 190 },
@@ -1625,6 +1633,7 @@ describe('contract: flex through the renderer', () => {
     expect(last.x).toBe(50);
 
     setShow(false);
+    s.flush();
     await waitForUpdate();
     expect(count).toBe(2);
     expect(last.x).toBe(0);
@@ -1694,6 +1703,7 @@ describe('contract: flex through the renderer', () => {
     expect(row.width).toBe(110);
 
     setW(100);
+    s.flush();
     await waitForUpdate();
     expect(first.width).toBe(100);
     // Today: no automatic relayout on a child size change.
@@ -1721,7 +1731,9 @@ describe('contract: flex through the renderer', () => {
     expect(second.x).toBe(50);
 
     setW(100);
+    s.flush();
     setTick(1);
+    s.flush();
     expect(second.x).toBe(100);
     expect(row.width).toBe(160);
     dispose();

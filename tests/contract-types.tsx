@@ -380,11 +380,12 @@ export type {
   VirtualProps,
 } from '@solidtv/solid/primitives';
 
-// @solidtv/solid/primitives/router (3).
+// @solidtv/solid/primitives/router (4).
 export type {
   Branch,
-  HashRouterProps,
+  HashRouterConfig,
   KeepAliveElement,
+  KeepAliveRouteProps,
 } from '@solidtv/solid/primitives/router';
 
 // @solidtv/solid/devtools (1).

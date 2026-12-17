@@ -2,6 +2,7 @@
   - [Basics](/articles/basics.md)
   - [Rendering Hello World](/essentials/render.md)
   - [Migrating from @lightningtv/solid](/migrate.md)
+  - [Migration 1.x to 2.0](/articles/migration-1x-to-2.0.md)
   - [Migration 2.x to 3.0](/articles/migration-2x-to-3.0.md)
   - [Upgrading to Renderer 1.9](/articles/renderer-1.9-upgrade.md)
   - [Upgrading to 1.8](https://github.com/solid-tv/solid/blob/main/MIGRATION-1.8.md)
@@ -39,7 +40,6 @@
   - [Portal](/primitives/portal.md)
   - [Accessibility / Announcer](/primitives/a11y.md)
   - [Image Component](/primitives/image.md)
-  - [borderBox](/primitives/borderBox.md)
   - [createBlurredImage](/primitives/createBlurredImage.md)
   - [FPS Counter](/primitives/fpscounter.md)
   - [LazyUp](/primitives/lazyUp.md)
@@ -55,6 +55,7 @@
   - [Boosting SolidTV Performance by 50%](/articles/boostingperf.md)
   - [SolidTV / Blits Framework Comparison](/articles/solidvsblits.md)
   - [DOM Renderer](/articles/domrenderer.md)
+  - [Canvas2D Build](/articles/canvasrenderer.md)
   - [SolidTV Renderer](/articles/solidtv_renderer.md)
 - Build & Deploy
   - [Building for TVs](/deploy/build.md)

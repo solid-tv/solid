@@ -15,7 +15,8 @@ import {
   SingleBorderStyle,
   type DollarString,
 } from './intrinsicTypes.js';
-import States, { type NodeStates } from './states.js';
+import { createStates, type NodeStates } from './states.js';
+import type States from './states.js';
 import calculateFlex, { getArrayValue } from './flexLayout.js';
 import {
   log,
@@ -29,8 +30,8 @@ import {
   isFunction,
 } from './utils.js';
 import { compileBlock, shaderParse, type BlockPlan } from './stylePlan.js';
-import { isDev, SHADERS_ENABLED } from './env.js';
-import { Config, isDomRendererActive } from './config.js';
+import { isDev, DOM_RENDERING, SHADERS_ENABLED } from './env.js';
+import { Config } from './config.js';
 import type {
   RendererMain,
   INode,
@@ -716,6 +717,8 @@ export interface ElementNode extends RendererNode, FocusNode {
   _flexH?: number;
   /** @internal in the layout queue (queueLayout) */
   _layoutQueued: boolean;
+  /** @internal autosize `loaded` listener attached (_layoutOnLoad) */
+  _listeningLoad: boolean;
   /**
    * @internal a `<text>` in a container that lays out: what Solid's text
    * measurement knows of it (`_textLayoutDirty`, `_measureText`); undefined
@@ -1261,6 +1264,7 @@ export class ElementNode {
     this._requiresLayout = false;
     this._focusGen = 0;
     this._layoutQueued = false;
+    this._listeningLoad = false;
     this._textProps = undefined;
     this._detached = false;
     this._text = undefined;
@@ -1280,7 +1284,7 @@ export class ElementNode {
     if (this.rendered) {
       if (!this.lng.shader) {
         this.lng.shader = Config.convertToShader(this, target as StyleEffects);
-      } else if (isDomRendererActive()) {
+      } else if (DOM_RENDERING) {
         // eslint-disable-next-line no-self-assign -- lng.shader is a setter, force style update
         this.lng.shader = this.lng.shader;
       }
@@ -1751,6 +1755,8 @@ export class ElementNode {
   }
 
   _layoutOnLoad() {
+    if (this._listeningLoad === true) return;
+    this._listeningLoad = true;
     // An autosize node takes its size from its texture: the size the
     // parent's last layout saw, so a load that leaves it unchanged needs no
     // layout; a new one queues the parent and runs the pass in the frame.
@@ -1764,7 +1770,12 @@ export class ElementNode {
       width = w;
       height = h;
       const parent = this.parent;
-      if (parent !== undefined && parent !== null && !this._detached) {
+      if (
+        parent !== undefined &&
+        parent !== null &&
+        !this._detached &&
+        parent._requiresLayout
+      ) {
         enqueueLayout(parent);
         schedulePostMutationInFrame();
       }
@@ -2104,7 +2115,7 @@ export class ElementNode {
   set states(states: NodeStates) {
     const current = this._states;
     if (current === undefined) {
-      const created = new States(this._stateChanged.bind(this), states);
+      const created = createStates(this._stateChanged.bind(this), states);
       this._states = created;
       if (this.rendered && created.length > 0) {
         this._stateChanged();
@@ -2151,7 +2162,7 @@ export class ElementNode {
   }
 
   get states(): States {
-    this._states = this._states || new States(this._stateChanged.bind(this));
+    this._states = this._states || createStates(this._stateChanged.bind(this));
     return this._states;
   }
 
@@ -2212,8 +2223,17 @@ export class ElementNode {
   }
 
   set display(v: 'flex' | 'block' | undefined) {
+    const prev = this._display;
+    const was = this._requiresLayout;
     this._display = v;
     this._requiresLayout = v === 'flex' || this._onLayout !== undefined;
+    if (this.rendered) {
+      if (was !== true && this._requiresLayout === true) {
+        this._startLayout();
+      } else if (v === 'flex' && prev !== 'flex' && this.children.length > 0) {
+        queueLayout(this);
+      }
+    }
   }
 
   /**
@@ -2230,8 +2250,40 @@ export class ElementNode {
   set onLayout(
     fn: ((this: ElementNode, target: ElementNode) => void) | undefined,
   ) {
+    const prev = this._onLayout;
+    const was = this._requiresLayout;
     this._onLayout = fn;
     this._requiresLayout = this._display === 'flex' || fn !== undefined;
+    if (this.rendered) {
+      if (was !== true && this._requiresLayout === true) {
+        this._startLayout();
+      } else if (
+        prev === undefined &&
+        fn !== undefined &&
+        this.children.length > 0
+      ) {
+        queueLayout(this);
+      }
+    }
+  }
+
+  /**
+   * @internal A rendered node starts laying out (`display: 'flex'` or an
+   * `onLayout` written after render: e.g. a lazy route's spread runs after its
+   * parent's insert rendered it). Its children rendered while it did not lay
+   * out, so they skipped what render() sets up for a layout parent.
+   */
+  _startLayout(): void {
+    const children = this.children;
+    const numChildren = children.length;
+    if (numChildren === 0) return;
+    for (let i = 0; i < numChildren; i++) {
+      const c = children[i]!;
+      if (!isElementNode(c) || c.rendered !== true) continue;
+      if (c.autosize) c._layoutOnLoad();
+      if (DOM_RENDERING && c._type === NodeType.TextNode) c._listenTextLoaded();
+    }
+    queueLayout(this);
   }
 
   requiresLayout() {
@@ -2754,7 +2806,7 @@ export class ElementNode {
       // pass, before the parent's layout (queued above) and before the frame,
       // instead of waiting for the walk's `loaded`. Not here: a write later
       // in this tick would lay it out twice (and `loaded` twice).
-      if (isDomRendererActive()) {
+      if (DOM_RENDERING) {
         // The DOM renderer measures again when a web font loads after the
         // text was measured (its size then was the fallback font's): lay the
         // container out at that size, as before 1.7.
@@ -3516,7 +3568,7 @@ Object.defineProperty(ElementNode.prototype, 'fontStretch', {
     return (this.lng as unknown as Record<string, unknown>).fontStretch;
   },
   set(this: ElementNode, v: unknown) {
-    if (this.rendered && !isDomRendererActive()) return;
+    if (this.rendered && !DOM_RENDERING) return;
     (this.lng as unknown as Record<string, unknown>).fontStretch = v;
   },
 });
@@ -3579,7 +3631,7 @@ export function createRawShaderAccessor<T>(key: keyof StyleEffects) {
             }
           }
         }
-        if (this.rendered && isDomRendererActive()) {
+        if (this.rendered && DOM_RENDERING) {
           // The DOM renderer restyles when its shader is assigned.
           (this.lng as IRendererNode).shader = shader;
         }

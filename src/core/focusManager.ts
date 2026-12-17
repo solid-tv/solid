@@ -1,6 +1,6 @@
 import {
-  batch,
   createSignal,
+  flush,
   getOwner,
   onCleanup,
   runWithOwner,
@@ -242,13 +242,18 @@ export const setActiveElementCore = (elm: ElementNode) => {
     return;
   }
   _focusTarget = elm;
-  // The whole focus phase runs in one batch (5.1): the callbacks keep their
-  // order, and the effects their signal writes trigger, like those of
-  // focusPath and the active element, run once, after the last of them.
-  batch(applyFocus);
+  // The whole focus phase is one batch (5.1): Solid 2.0 holds every signal
+  // write until a flush, so the callbacks keep their order, and the effects
+  // their writes trigger, like those of focusPath and the active element, run
+  // once, after the last of them.
+  applyFocus();
+  // The focus path has to be readable by the very next key event: on a TV a
+  // press can land right after a focus change, and a write is not visible to
+  // a read until it is flushed.
+  flush();
 };
 
-// The focus change setActiveElementCore hands to applyFocus, so the batch
+// The focus change setActiveElementCore hands to applyFocus, so the call
 // takes no closure. applyFocus reads both on entry.
 let _focusTarget: ElementNode | undefined;
 let _focusPrev: ElementNode | undefined;
@@ -267,7 +272,12 @@ const applyFocus = (): void => {
   Config.setActiveElement(elm);
 };
 
-export const [focusPath, setFocusPath] = createSignal<ElementNode[]>([]);
+export const [focusPath, setFocusPath] = createSignal<ElementNode[]>([], {
+  // Written while an owner is current (key handlers run through
+  // runWithOwner, and focus can change inside an effect), which Solid 2.0
+  // otherwise rejects with REACTIVE_WRITE_IN_OWNED_SCOPE.
+  ownedWrite: true,
+});
 
 // Each focus change takes a new generation and stamps it on every node of the
 // new path; a node of the previous path without that stamp lost focus. O(depth),
@@ -345,7 +355,7 @@ const buildFocusPath = (
   }
 
   const newFp = fp.slice();
-  if (Config.focusDebug) {
+  if (isDev && Config.focusDebug) {
     addFocusDebug(prevFp, newFp);
   }
 
@@ -373,7 +383,10 @@ const propagateKeyPress = (
   mappedEvent?: string,
   isUp: boolean = false,
 ): boolean => {
-  const currentTime = performance.now();
+  // Every use of the time is on a key press (a release is never throttled
+  // and never starts a window), so a release does not read the clock:
+  // performance.now() returns a heap number (12 bytes) per call.
+  const currentTime = isUp ? 0 : performance.now();
   const key: KeyNameOrKeyCode = e.key || e.keyCode;
   const sameKey = lastInputKey === key;
   lastInputKey = key;

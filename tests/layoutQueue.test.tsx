@@ -18,6 +18,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import * as s from 'solid-js';
 import * as lng from '@solidtv/solid';
+import { Column, Loading, lazy } from '@solidtv/solid/primitives';
 import { renderer } from './setup.js';
 
 const CHAR_W = 10;
@@ -103,12 +104,12 @@ describe('layout queue', () => {
     await settle();
     passes.length = 0;
 
-    s.batch(() => {
-      setTitle('A longer title');
-      setA('AAAA');
-      setB('BBBBBB');
-      setC('CC');
-    });
+    // One batch: Solid 2.0 holds every write until the flush.
+    setTitle('A longer title');
+    setA('AAAA');
+    setB('BBBBBB');
+    setC('CC');
+    s.flush();
     await settle();
 
     expect(passes).toEqual(['inner', 'middle', 'outer']);
@@ -166,10 +167,10 @@ describe('layout queue', () => {
     expect(last.x).toBe(60);
     passes.length = 0;
 
-    s.batch(() => {
-      setDeep(true);
-      setShallow(true);
-    });
+    // One batch: Solid 2.0 holds every write until the flush.
+    setDeep(true);
+    setShallow(true);
+    s.flush();
     await settle();
 
     expect(passes).toEqual(['inner', 'middle', 'outer']);
@@ -261,6 +262,7 @@ describe('layout queue: more cases', () => {
             if (!shown) {
               shown = true;
               setExtra(true); // inserts into `inner`, which is deeper
+              s.flush();
             }
           }}
         >
@@ -581,6 +583,135 @@ describe('text measurement in the layout phase', () => {
       globalThis.queueMicrotask = saved;
       spy.mockRestore();
     }
+    dispose();
+  });
+});
+
+describe('layout enabled after render', () => {
+  it('lays out a lazy Column when display arrives in a held async transition after render', async () => {
+    let resolveChunk!: (mod: { default: () => s.JSX.Element }) => void;
+    const Page = lazy(
+      () =>
+        new Promise<{ default: () => s.JSX.Element }>((resolve) => {
+          resolveChunk = resolve;
+        }),
+    );
+    let col!: lng.ElementNode;
+    const Impl = () => (
+      <view>
+        <Column
+          ref={(c: lng.ElementNode) => {
+            col = c;
+          }}
+          x={20}
+          y={20}
+          gap={30}
+        >
+          <view height={400} />
+          <view height={400} />
+          <view height={400} />
+          <view height={400} />
+        </Column>
+      </view>
+    );
+
+    const [route, setRoute] = s.createSignal('home');
+    const dispose = renderer.render(() => (
+      <view width={1920} height={1080}>
+        <Loading fallback={<text>loading</text>}>
+          <s.Show when={route() === 'page'} fallback={<text>home</text>}>
+            <Page />
+          </s.Show>
+        </Loading>
+      </view>
+    ));
+    await settle();
+
+    // Switching under an already-shown boundary holds the async transaction:
+    // the parent insert renders Column before Column's spread sets display.
+    setRoute('page');
+    s.flush();
+    await settle();
+
+    resolveChunk({ default: Impl });
+    await settle();
+    s.flush();
+    await settle();
+
+    expect((col.children as lng.ElementNode[]).map((c) => c.y)).toEqual([
+      0, 430, 860, 1290,
+    ]);
+    dispose();
+  });
+
+  it('queues layout and hooks autosize and text children when display flips to flex after render', async () => {
+    mockTextMeasure();
+    let parent!: lng.ElementNode;
+    let auto!: lng.ElementNode;
+    let last!: lng.ElementNode;
+    let passes = 0;
+
+    const dispose = renderer.render(() => (
+      <view ref={parent} gap={10}>
+        <text>Hi</text>
+        <view ref={auto} autosize width={50} height={20} />
+        <view ref={last} width={50} height={50} />
+      </view>
+    ));
+    await settle();
+    expect(last.x).toBe(0);
+
+    parent.display = 'flex';
+    await settle();
+    expect(last.x).toBe(90); // 20 (text "Hi") + 10 + 50 + 10
+
+    // Toggle off and back on: must not attach a second loaded listener.
+    parent.display = 'block';
+    parent.display = 'flex';
+    await settle();
+
+    parent.onLayout = () => {
+      passes++;
+    };
+    await settle();
+    passes = 0;
+
+    auto.lng.w = 80;
+    emitter(auto).emit('loaded', {
+      type: 'texture',
+      dimensions: { w: 80, h: 20 },
+    });
+    await settle();
+    expect(last.x).toBe(120); // 20 + 10 + 80 + 10
+    expect(passes).toBe(1);
+    dispose();
+  });
+
+  it('queues layout when onLayout is set after render, and again when display later becomes flex', async () => {
+    let parent!: lng.ElementNode;
+    let second!: lng.ElementNode;
+    let passes = 0;
+
+    const dispose = renderer.render(() => (
+      <view ref={parent} gap={10}>
+        <view width={40} height={20} />
+        <view ref={second} width={40} height={20} />
+      </view>
+    ));
+    await settle();
+    expect(second.x).toBe(0);
+
+    parent.onLayout = () => {
+      passes++;
+    };
+    await settle();
+    expect(passes).toBe(1);
+    expect(second.x).toBe(0);
+
+    parent.display = 'flex';
+    await settle();
+    expect(passes).toBe(2);
+    expect(second.x).toBe(50);
     dispose();
   });
 });

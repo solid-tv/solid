@@ -1,5 +1,5 @@
 import { ElementNode, NodeProps } from '@solidtv/solid';
-import { Show } from 'solid-js';
+import { Show, untrack } from 'solid-js';
 
 interface Props {
   transition?: {
@@ -28,7 +28,11 @@ export function fadeOut(el: ElementNode): Promise<void> {
 }
 
 export function FadeInOut(props: Props & NodeProps) {
-  const config = Object.assign({}, DEFAULT_PROPS, props.transition);
+  const config = Object.assign(
+    {},
+    DEFAULT_PROPS,
+    untrack(() => props.transition),
+  );
   function onCreate(elm: ElementNode) {
     elm.alpha = 0;
     elm

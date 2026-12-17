@@ -78,5 +78,5 @@ Extends [`TextProps`](/solid/#/elements/text), with the following additions:
 ### Notes
 
 - Automatically hides itself if the text fits within the `clipWidth`.
-- Uses double `<text>` elements to create a seamless scroll.
+- Uses double `<text>` elements to create a seamless scroll. They are created the first time the text is focused while it is cut to fit, and kept from then on; a text that fits never gets them.
 - Ensures animation stops when the component unmounts.

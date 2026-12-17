@@ -700,63 +700,46 @@ function layout(node: ElementNode): boolean {
         alignCross(c, k, isRow, align, paddingCrossStart, crossBox);
       }
     }
-  } else if (justify === 'center') {
-    // B6: centred inside the padded box.
-    currentPos =
-      (containerSize -
-        paddingStart -
-        paddingEnd -
-        (totalItemSize + gap * (n - 1))) /
-        2 +
-      paddingStart;
-    for (let p = 0; p < n; p++) {
-      const k = order[p]!;
-      const c = children[childIndex[k]!] as ElementNode;
-      setPos(c, isRow, currentPos + marginStart[k]!);
-      currentPos += totalMain[k]! + gap;
-      if (crossAlign) {
-        alignCross(c, k, isRow, align, paddingCrossStart, crossBox);
-      }
+  } else {
+    // center, spaceBetween, spaceAround and spaceEvenly place the items in
+    // order from a first position, `spacing` apart: they differ in those two
+    // values only.
+    let spacing: number;
+    if (justify === 'center') {
+      // B6: centred inside the padded box.
+      spacing = gap;
+      currentPos =
+        (containerSize -
+          paddingStart -
+          paddingEnd -
+          (totalItemSize + gap * (n - 1))) /
+          2 +
+        paddingStart;
+    } else if (justify === 'spaceBetween') {
+      spacing =
+        n > 1
+          ? (containerSize - totalItemSize - nodePaddingTotal) / (n - 1)
+          : 0;
+      currentPos = paddingStart;
+    } else if (justify === 'spaceAround') {
+      spacing = (containerSize - totalItemSize - nodePaddingTotal) / n;
+      currentPos = paddingStart + spacing / 2;
+    } else if (justify === 'spaceEvenly') {
+      spacing = (containerSize - totalItemSize - nodePaddingTotal) / (n + 1);
+      currentPos = spacing + paddingStart;
+    } else {
+      // Not a justifyContent value: nothing is placed.
+      return containerUpdated;
     }
-  } else if (justify === 'spaceBetween') {
-    const spaceBetween =
-      n > 1 ? (containerSize - totalItemSize - nodePaddingTotal) / (n - 1) : 0;
-    currentPos = paddingStart;
     for (let p = 0; p < n; p++) {
       const k = order[p]!;
       const c = children[childIndex[k]!] as ElementNode;
       setPos(c, isRow, currentPos + marginStart[k]!);
-      currentPos += totalMain[k]! + spaceBetween;
-      if (crossAlign) {
-        alignCross(c, k, isRow, align, paddingCrossStart, crossBox);
-      }
-    }
-  } else if (justify === 'spaceAround') {
-    const spaceAround = (containerSize - totalItemSize - nodePaddingTotal) / n;
-    currentPos = paddingStart + spaceAround / 2;
-    for (let p = 0; p < n; p++) {
-      const k = order[p]!;
-      const c = children[childIndex[k]!] as ElementNode;
-      setPos(c, isRow, currentPos + marginStart[k]!);
-      currentPos += totalMain[k]! + spaceAround;
-      if (crossAlign) {
-        alignCross(c, k, isRow, align, paddingCrossStart, crossBox);
-      }
-    }
-  } else if (justify === 'spaceEvenly') {
-    const spaceEvenly =
-      (containerSize - totalItemSize - nodePaddingTotal) / (n + 1);
-    currentPos = spaceEvenly + paddingStart;
-    for (let p = 0; p < n; p++) {
-      const k = order[p]!;
-      const c = children[childIndex[k]!] as ElementNode;
-      setPos(c, isRow, currentPos + marginStart[k]!);
-      currentPos += totalMain[k]! + spaceEvenly;
+      currentPos += totalMain[k]! + spacing;
       if (crossAlign) {
         alignCross(c, k, isRow, align, paddingCrossStart, crossBox);
       }
     }
   }
-
   return containerUpdated;
 }

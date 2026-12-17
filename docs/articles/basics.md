@@ -51,7 +51,7 @@ Config.rendererOptions = {
 Here, we’re setting up a few important things:
 
 - We’re defaulting font settings for all `<text>` nodes.
-- The `rendererOptions` allow us to pass options to the SolidTV renderer, including the number of image workers and the pixel ratios. (Renderer 2.0 draws with WebGL and SDF text only, so there is no render engine or font engine to set.)
+- The `rendererOptions` allow us to pass options to the SolidTV renderer, including the number of image workers and the pixel ratios. (The renderer draws with WebGL and SDF text, so there is no render engine or font engine to set. A device without WebGL takes its [Canvas2D build](/articles/canvasrenderer.md).)
 - `boundsMargin` is the preload margin around the viewport, in logical pixels. It defaults to `200`, which is usually what you want — it loads textures ahead of a node scrolling into view.
 
 ## Routing with SolidJS Router

@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
 
 declare global {
-  /** Whether the DOM renderer should be used instead of `@solidtv/renderer` */
-  var SOLIDTV_DOM_RENDERING: boolean | undefined;
   /** Whether element shaders should be disabled */
   var SOLIDTV_DISABLE_SHADERS: boolean | undefined;
+  /** `@solidtv/renderer`'s build flag: true for its Canvas2D build */
+  var __renderCanvas__: boolean | undefined;
 }
 
 interface ImportMetaEnv {

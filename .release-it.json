@@ -1,4 +1,5 @@
 {
+  "preReleaseId": "next",
   "github": {
     "release": true
   },

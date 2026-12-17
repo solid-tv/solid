@@ -29,6 +29,14 @@ const App = () => {
 };
 ```
 
+### Hover Timing (`throttleBy`)
+
+The second argument, `throttleBy` (100ms by default), limits how often the element under the pointer is looked for: at most once per `throttleBy`.
+
+- A move after the pointer has rested is handled at once.
+- While the pointer keeps moving, the moves that follow within `throttleBy` come to one hover, at the pointer's last position.
+- Nothing is hovered until the pointer first moves.
+
 ### Custom States
 
 You can configure `useMouse` to apply custom states to elements when they are hovered or pressed. This is useful for styling elements based on mouse interaction.

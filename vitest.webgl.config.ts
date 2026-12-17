@@ -3,26 +3,31 @@
 //
 //   pnpm test:webgl   (vitest run --config=vitest.webgl.config.ts)
 //
+// vitest.canvas.config.ts runs the same tests on the renderer's Canvas2D
+// build: pnpm test:canvas.
+//
 // Needs Playwright's Chromium: `npx playwright install chromium`.
 // The default `vitest run` (vitest.config.ts, jsdom) excludes tests/webgl.
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
-import solid from 'vite-plugin-solid';
+import solid from '@solidjs/vite-plugin';
 
 export default defineConfig({
+  // Solid: no `@solidtv/dom` resolve condition, so the WebGL backend, as a
+  // WebGL app builds it.
   define: {
-    // Solid: build without the DOM renderer, as a WebGL app does.
-    SOLIDTV_DOM_RENDERING: false,
     // Renderer build flags (src/common/flags.ts): production build, no
     // inspector, no bounds events, as the bench and the demo app build it.
     __DEV__: false,
     __enableInspector__: false,
     __emitBoundsEvents__: false,
     __enableCompressedTextures__: false,
+    // The WebGL build. Undefined, the bundle would hold both backends.
+    __renderCanvas__: false,
   },
   plugins: [
     solid({
-      hot: false,
+      refresh: false,
       solid: {
         moduleName: '@solidtv/solid',
         generate: 'universal',

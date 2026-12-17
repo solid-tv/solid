@@ -32,7 +32,6 @@ async function freshSolid() {
   // The instance @solidtv/solid's elementNode registered with.
   const { fontLoaded } = await import('../src/core/fontLoaded.js');
   solid.Config.rendererOptions = {};
-  solid.Config.domRendererEnabled = true;
   const root = document.createElement('div');
   document.body.appendChild(root);
   const app = solid.createRenderer(undefined, root);

@@ -21,4 +21,9 @@ import type { ElementNode } from './elementNode.js';
  */
 export const [activeElement, setActiveElement] = createSignal<
   ElementNode | undefined
->(undefined);
+>(undefined, {
+  // Written while an owner is current (the focus manager publishes through
+  // runWithOwner, and focus can change inside an effect), which Solid 2.0
+  // otherwise rejects with REACTIVE_WRITE_IN_OWNED_SCOPE.
+  ownedWrite: true,
+});

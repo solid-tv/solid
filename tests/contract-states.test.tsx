@@ -116,6 +116,7 @@ v.describe('contract: states accepts a string, an array or an object', () => {
       v.expect(node.scale).toBe(1.5);
 
       setStates('$disabled');
+      s.flush();
       v.expect(statesOf(node)).toEqual(['$disabled']);
       v.expect(node.color).toBe(RED);
       v.expect(node.alpha).toBe(0.2);
@@ -146,12 +147,14 @@ v.describe('contract: states accepts a string, an array or an object', () => {
       node.states.add('$focus');
 
       setStates(['$disabled', '$active']);
+      s.flush();
       v.expect(statesOf(node)).toEqual(['$disabled', '$active']);
       v.expect(node.color).toBe(GREEN);
       v.expect(node.alpha).toBe(0.2);
       v.expect(node.states.has('$focus')).toBe(false);
 
       setStates([]);
+      s.flush();
       v.expect(statesOf(node)).toEqual([]);
       v.expect(node.color).toBe(RED);
       dispose();
@@ -180,6 +183,7 @@ v.describe('contract: states accepts a string, an array or an object', () => {
       node.states.add('$focus');
 
       setStates({ $active: false, $disabled: true });
+      s.flush();
       v.expect(statesOf(node)).toEqual(['$focus', '$disabled']);
       v.expect(node.color).toBe(RED);
       v.expect(node.alpha).toBe(0.2);
@@ -291,6 +295,7 @@ v.describe('contract: state keys with and without $', () => {
       v.expect(node.color).toBe(BLUE);
       node.color = WHITE;
       setStates(['$focus']);
+      s.flush();
       v.expect(node.color).toBe(WHITE);
       node.states = '$focus';
       node.states = { $focus: true, $active: false };
@@ -300,6 +305,7 @@ v.describe('contract: state keys with and without $', () => {
       v.expect(statesOf(node)).toEqual(['$focus']);
       v.expect(node.color).toBe(WHITE);
       setStates([]);
+      s.flush();
       v.expect(node.color).toBe(RED);
       dispose();
     },
@@ -592,6 +598,7 @@ v.describe('contract: $state blocks inside style apply and undo', () => {
       ));
       node.states.add('$focus');
       setColor(WHITE);
+      s.flush();
       v.expect(node.color).toBe(WHITE);
       node.states.remove('$focus');
       v.expect(node.color).toBe(RED);
@@ -922,6 +929,7 @@ v.describe('contract: forwardStates', () => {
       ));
       parent.states.add('$focus');
       setShow(true);
+      s.flush();
       v.expect(statesOf(late)).toEqual([]);
       v.expect(late.color).toBe(RED);
 

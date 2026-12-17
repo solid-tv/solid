@@ -20,7 +20,7 @@ export default defineConfig({
 });
 ```
 
-`compress` stays on (the other options keep their defaults), so build-time defines such as `__DEV__` and `SOLIDTV_DOM_RENDERING` still fold away. The same option goes to other bundlers' terser plugins, for example `new TerserPlugin({ terserOptions: { compress: { reduce_funcs: false } } })` in webpack, or `--compress reduce_funcs=false` on the terser command line.
+`compress` stays on (the other options keep their defaults), so build-time defines such as `__DEV__` and `SOLIDTV_DISABLE_SHADERS` still fold away. The same option goes to other bundlers' terser plugins, for example `new TerserPlugin({ terserOptions: { compress: { reduce_funcs: false } } })` in webpack, or `--compress reduce_funcs=false` on the terser command line.
 
 ### Why
 
