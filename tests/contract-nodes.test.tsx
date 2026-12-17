@@ -322,7 +322,7 @@ v.describe('Nodes: direct writes from handlers reach the renderer node', () => {
   );
 
   v.test(
-    'this.display = "flex" turns flex on for the next layout pass (Browse.tsx pattern)',
+    'this.display = "flex" turns flex on and lays the container out (Browse.tsx pattern)',
     async () => {
       let el!: lng.ElementNode;
       const { keys, dispose } = await renderWithKeys(() => (
@@ -343,12 +343,7 @@ v.describe('Nodes: direct writes from handlers reach the renderer node', () => {
       v.expect(el.display).toBe('flex');
       v.expect(el.requiresLayout()).toBe(true);
 
-      // Today the write alone schedules no layout pass: the children keep
-      // their positions until something lays the container out.
       await settle();
-      v.expect(el.children.map((c) => c.x)).toEqual([0, 0]);
-
-      el.updateLayout();
       v.expect(el.children.map((c) => c.x)).toEqual([0, 10]);
       v.expect(el.children.map((c) => dom(c as lng.ElementNode).x)).toEqual([
         0, 10,
