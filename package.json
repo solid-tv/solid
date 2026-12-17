@@ -1,6 +1,6 @@
 {
   "name": "@solidtv/solid",
-  "version": "2.0.0-1",
+  "version": "2.0.0-next.0",
   "description": "SolidTV",
   "type": "module",
   "exports": {
